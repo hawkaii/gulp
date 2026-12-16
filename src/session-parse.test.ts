@@ -341,6 +341,56 @@ describe('OpenCode 2.x flat export', () => {
   });
 });
 
+describe('per-prompt prompts', () => {
+  it('keeps the user prompt text on each event', () => {
+    const claude = parseSessionFile('session.jsonl', claudeJsonl);
+    expect(claude.events[0].prompt).toBe('fix the nav');
+
+    const custom = [
+      { type: 'user', uuid: 'u1', message: { role: 'user', content: [{ type: 'text', text: 'hello prompt' }] } },
+      {
+        type: 'assistant',
+        message: { id: 'a1', usage: { input_tokens: 5, output_tokens: 1 } },
+      },
+    ]
+      .map((l) => JSON.stringify(l))
+      .join('\n');
+    expect(parseSessionFile('s.jsonl', custom).events[0].prompt).toBe('hello prompt');
+
+    const codex = parseSessionFile('rollout-x.jsonl', codexJsonl);
+    expect(codex.events[0].prompt).toBe('run the suite');
+
+    const flatOpenCode = JSON.stringify({
+      info: { id: 'ses_flat' },
+      messages: [
+        { id: 'u1', type: 'user', text: 'flat prompt' },
+        {
+          id: 'a1',
+          type: 'assistant',
+          model: { id: 'm', providerID: 'p' },
+          tokens: { input: 10, output: 2, reasoning: 1, cache: { read: 0, write: 0 } },
+        },
+      ],
+    });
+    expect(parseSessionFile('session.json', flatOpenCode).events[0].prompt).toBe('flat prompt');
+  });
+
+  it('merges prompt text when condensing events', () => {
+    const events = Array.from({ length: 20 }, (_, i) => ({
+      freshInput: 10,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 1,
+      thinking: 0,
+      prompt: `p${i}`,
+    }));
+    const condensed = condenseEvents(events, 5);
+    expect(condensed).toHaveLength(5);
+    expect(condensed.map((e) => e.prompt).join(' ')).toContain('p0');
+    expect(sumEvents(condensed).freshInput).toBe(200);
+  });
+});
+
 describe('per-prompt events', () => {
   it('events sum to the session totals for every provider', () => {
     for (const [name, text] of [

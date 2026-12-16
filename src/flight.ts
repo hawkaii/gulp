@@ -109,8 +109,9 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
 
   const minX = (b: Body) => b.radius + 4;
   const maxX = (b: Body) => window.innerWidth - b.radius - 4;
-  const minY = (b: Body) => headerH + b.radius + 4;
-  const maxY = (b: Body) => window.innerHeight - footerH - b.radius - 4;
+  const verticalExtent = (b: Body) => Math.min(b.halfH, b.radius * 1.15);
+  const minY = (b: Body) => headerH + verticalExtent(b) + 8;
+  const maxY = (b: Body) => window.innerHeight - footerH - verticalExtent(b) - 8;
 
   function hit(body: Body, x: number, y: number, kind: 'wall' | 'pair' | 'kick') {
     body.bounces += 1;
@@ -140,7 +141,7 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
   function cleanupClasses() {
     critters?.classList.remove('flying-active');
     for (const body of bodies) {
-      body.el.classList.remove('flying');
+      body.el.classList.remove('flying', 'is-returning');
       body.el.style.transform = '';
       body.el.style.width = '';
       body.el.style.transition = '';
@@ -156,13 +157,18 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
     window.clearTimeout(returnTimer);
 
     for (const body of bodies) {
-      body.el.style.transition = `transform ${returnMs}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+      body.el.classList.add('is-returning');
+      body.el.style.transition = `transform ${returnMs}ms cubic-bezier(0.16, 1, 0.3, 1)`;
       body.el.style.transform = `translate(${(body.base.x - body.halfW).toFixed(2)}px, ${(
         body.base.y - body.halfH
       ).toFixed(2)}px) rotate(0deg)`;
     }
     returnTimer = window.setTimeout(() => {
       cleanupClasses();
+      for (const body of bodies) {
+        body.el.classList.add('just-landed');
+        window.setTimeout(() => body.el.classList.remove('just-landed'), 780);
+      }
       callbacks.onDone();
     }, returnMs);
   }
@@ -181,20 +187,20 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
       body.y += body.vy * dt;
       body.angle += body.spin * dt;
 
-      if (body.x < minX(body)) {
+      if (body.x < minX(body) && body.vx < 0) {
         body.x = minX(body);
         body.vx = bounceVelocity(body.vx);
         hit(body, body.x - body.radius, body.y, 'wall');
-      } else if (body.x > maxX(body)) {
+      } else if (body.x > maxX(body) && body.vx > 0) {
         body.x = maxX(body);
         body.vx = bounceVelocity(body.vx);
         hit(body, body.x + body.radius, body.y, 'wall');
       }
-      if (body.y < minY(body)) {
+      if (body.y < minY(body) && body.vy < 0) {
         body.y = minY(body);
         body.vy = bounceVelocity(body.vy);
         hit(body, body.x, body.y - body.radius, 'wall');
-      } else if (body.y > maxY(body)) {
+      } else if (body.y > maxY(body) && body.vy > 0) {
         body.y = maxY(body);
         body.vy = bounceVelocity(body.vy);
         hit(body, body.x, body.y + body.radius, 'wall');

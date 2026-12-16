@@ -4,6 +4,7 @@ import {
   type TokenTotals,
 } from '../src/water';
 import {
+  MAX_PROMPT_CHARS,
   condenseEvents,
   newEvent,
   sumEvents,
@@ -165,7 +166,15 @@ function parseEventList(raw: unknown): SessionEvent[] | null {
   for (const item of raw) {
     const totals = parseTokenFields(item);
     if (!totals) return null;
-    out.push({ ...totals });
+    const event: SessionEvent = { ...totals };
+    if (item && typeof item === 'object') {
+      const rawPrompt = (item as Record<string, unknown>).prompt;
+      if (typeof rawPrompt === 'string') {
+        const prompt = rawPrompt.replace(/\r/g, '').trim().slice(0, MAX_PROMPT_CHARS);
+        if (prompt) event.prompt = prompt;
+      }
+    }
+    out.push(event);
   }
   return out;
 }

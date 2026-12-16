@@ -21,6 +21,8 @@ export type SessionEvent = {
   cacheWrite: number;
   output: number;
   thinking: number;
+  /** User prompt text for this turn (truncated), when available. */
+  prompt?: string;
 };
 
 export type ParsedSession = {
@@ -43,6 +45,36 @@ const PROVIDER_LABELS: Record<SessionProvider, string> = {
 
 const num = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+
+export const MAX_PROMPT_CHARS = 1000;
+
+function extractPromptText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    return value
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object') {
+          const p = part as Record<string, unknown>;
+          if (typeof p.text === 'string' && p.type !== 'tool_result') return p.text;
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text;
+    if (typeof obj.message === 'string') return obj.message;
+  }
+  return '';
+}
+
+function cleanPrompt(text: string): string {
+  const cleaned = text.replace(/\r/g, '').trim();
+  return cleaned.length > MAX_PROMPT_CHARS ? `${cleaned.slice(0, MAX_PROMPT_CHARS - 1)}…` : cleaned;
+}
 
 function basename(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
@@ -166,6 +198,11 @@ export function condenseEvents(events: SessionEvent[], max = 400): SessionEvent[
   kept.forEach((event, index) => {
     const bucket = Math.min(max - 1, Math.floor((index / kept.length) * max));
     addEvent(merged[bucket], event);
+    if (event.prompt) {
+      const target = merged[bucket];
+      const combined = target.prompt ? `${target.prompt}\n${event.prompt}` : event.prompt;
+      target.prompt = cleanPrompt(combined);
+    }
   });
   return merged.filter((e) => eventTotal(e) > 0);
 }
@@ -216,6 +253,8 @@ function parseClaude(text: string, fileName: string): ParsedSession {
           seenPrompt.add(key);
           prompts += 1;
           flush();
+          const prompt = cleanPrompt(extractPromptText(content));
+          if (prompt) current.prompt = prompt;
         }
       }
     }
@@ -292,6 +331,10 @@ function parseCodex(text: string, fileName: string): ParsedSession {
           seenPrompts.add(key);
           prompts += 1;
           flush();
+          const prompt = cleanPrompt(
+            extractPromptText(payload.message ?? payload.text ?? payload.prompt),
+          );
+          if (prompt) current.prompt = prompt;
         }
       }
       if (payload.type === 'token_count' && payload.info) {
@@ -375,6 +418,10 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
     if (role === 'user') {
       prompts += 1;
       flush();
+      const prompt = cleanPrompt(
+        extractPromptText(mi.text ?? mi.content ?? msg.parts ?? mi.parts),
+      );
+      if (prompt) current.prompt = prompt;
       return;
     }
     if (role !== 'assistant') return;

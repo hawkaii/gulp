@@ -23,6 +23,7 @@ import {
 } from './estimate';
 import { GRID_ML_PER_TOKEN, ONSITE_ML_PER_TOKEN } from './water';
 import {
+  MAX_PROMPT_CHARS,
   condenseEvents,
   parseSessionFile,
   sumEvents,
@@ -60,6 +61,7 @@ type Splash = {
   x: number;
   y: number;
   t0: number;
+  big: boolean;
   parts: { vx: number; vy: number; r: number }[];
 };
 
@@ -160,6 +162,7 @@ type ReplayEvent = {
   cacheWrite: number;
   output: number;
   thinking: number;
+  prompt?: string;
   ml: number;
 };
 
@@ -266,13 +269,13 @@ function showBoing(x: number, y: number, word: string) {
 function blastBurst(who: Who) {
   const { x, y } = bellyCenter(who);
   for (let i = 0; i < 10; i += 1) {
-    spawnSplash(x + (Math.random() - 0.5) * 46, y + (Math.random() - 0.5) * 34);
+    spawnSplash(x + (Math.random() - 0.5) * 46, y + (Math.random() - 0.5) * 34, i >= 6);
   }
   showBoing(x, y - 28, 'BLAST OFF!');
   playBoing('blast');
 }
 
-function launchBellyFlight(fast = false) {
+function launchBellyFlight() {
   state.flying = true;
   sendBtn.disabled = true;
   sendBtn.classList.add('busy');
@@ -284,7 +287,7 @@ function launchBellyFlight(fast = false) {
   flight = launchFlight(
     {
       onCollision: (x, y, kind) => {
-        spawnSplash(x, y);
+        spawnSplash(x, y, true);
         showBoing(
           x,
           y,
@@ -295,21 +298,25 @@ function launchBellyFlight(fast = false) {
       onDone: () => {
         flight = null;
         state.flying = false;
+        for (const who of ['sam', 'dario'] as const) {
+          const { x, y } = bellyCenter(who);
+          spawnSplash(x, y + 80, true);
+        }
         bellyMl = 0;
         updateBelly();
         sendBtn.disabled = false;
         sendBtn.classList.remove('busy');
         sendLabel.textContent = 'drop it';
         renderScore();
-        if (fast || replayMode) {
+        if (replayMode) {
           input.blur();
-          if (replayRunning) scheduleReplayNext(300);
+          if (replayRunning) scheduleReplayNext(320);
           return;
         }
         if (!isCompact()) input.focus();
       },
     },
-    fast ? { maxSeconds: 0.7, maxBounces: 2, returnMs: 170 } : undefined,
+    { maxSeconds: 8, maxBounces: 14, returnMs: 820 },
   );
 }
 
@@ -397,13 +404,13 @@ function drawDrop(x: number, y: number, angle: number, size: number) {
   ctx.restore();
 }
 
-function spawnSplash(x: number, y: number) {
-  const parts = Array.from({ length: 6 }, () => ({
-    vx: (Math.random() - 0.5) * 130,
-    vy: -35 - Math.random() * 105,
-    r: 1.2 + Math.random() * 2.1,
+function spawnSplash(x: number, y: number, big = false) {
+  const parts = Array.from({ length: big ? 11 : 6 }, () => ({
+    vx: (Math.random() - 0.5) * (big ? 190 : 130),
+    vy: big ? -70 - Math.random() * 190 : -35 - Math.random() * 105,
+    r: (big ? 1.6 : 1.2) + Math.random() * (big ? 2.8 : 2.1),
   }));
-  splashes.push({ x, y, t0: performance.now(), parts });
+  splashes.push({ x, y, t0: performance.now(), big, parts });
 }
 
 function drawSplash(s: Splash, st: number, elapsed: number) {
@@ -411,15 +418,19 @@ function drawSplash(s: Splash, st: number, elapsed: number) {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(s.x, s.y, 5 + st * 30, 2.5 + st * 11, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(47,127,168,${0.72 * fade})`;
-  ctx.lineWidth = 2.2 * fade + 0.6;
+  ctx.strokeStyle = s.big ? `rgba(111,181,214,${0.82 * fade})` : `rgba(47,127,168,${0.72 * fade})`;
+  ctx.lineWidth = (s.big ? 3 : 2.2) * fade + 0.6;
   ctx.stroke();
   for (const p of s.parts) {
     const px = s.x + p.vx * elapsed;
     const py = s.y + p.vy * elapsed + 420 * elapsed * elapsed;
     ctx.beginPath();
     ctx.arc(px, py, p.r * (0.6 + 0.4 * fade), 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(47,127,168,${0.86 * fade})`;
+    ctx.fillStyle = s.big
+      ? p.r > 2.6
+        ? `rgba(152,212,234,${0.9 * fade})`
+        : `rgba(47,127,168,${0.86 * fade})`
+      : `rgba(47,127,168,${0.86 * fade})`;
     ctx.fill();
   }
   ctx.restore();
@@ -755,7 +766,7 @@ function finishRun(run: number) {
       bellyMl = 0;
       updateBelly();
     } else {
-      launchBellyFlight(replayMode);
+      launchBellyFlight();
       return;
     }
   }
@@ -1039,7 +1050,7 @@ function buildAgentPrompt(): string {
     '',
     `curl -sS ${origin}/agent/upload.py | python3 - --endpoint ${origin}`,
     '',
-    'Then show me the link and a short water-bill summary. The script reads this session locally and sends only token totals.',
+    'Then show me the link and a short water-bill summary. The script reads this session locally and sends token totals and prompt text for the simulation.',
   ].join('\n');
 }
 
@@ -1209,12 +1220,20 @@ function billShareText(ml: number): string {
 }
 
 function buildSharePayload() {
-  const rawEvents = sessionItems.map(({ estimate }) => {
+  const rawEvents = sessionItems.map(({ prompt, estimate }) => {
     const thinking = estimate.thinkingTokens;
     const output = estimate.answerTokens;
     const targetActive = Math.max(1, Math.round(estimate.waterMl / ML_PER_ACTIVE_TOKEN));
     const freshInput = Math.max(0, targetActive - thinking - output);
-    return { freshInput, cacheRead: 0, cacheWrite: 0, output, thinking };
+    const cleanPrompt = prompt.replace(/\r/g, '').trim().slice(0, MAX_PROMPT_CHARS);
+    return {
+      freshInput,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output,
+      thinking,
+      ...(cleanPrompt ? { prompt: cleanPrompt } : {}),
+    };
   });
   const events = condenseEvents(rawEvents, 400);
   const totals = sumEvents(events);
@@ -1608,8 +1627,9 @@ function replayEstimate(data: ReplayData, event: ReplayEvent, number: number): E
   const modelName = data.model || data.providerLabel;
   const model = { ...baseModel, name: modelName, shortName: modelName };
   const factor = water.activeTokens / ANCHOR.tokens;
+  const promptText = event.prompt?.trim();
   return {
-    prompt: `Imported ${data.providerLabel} prompt #${number}`,
+    prompt: promptText || `Imported ${data.providerLabel} prompt #${number}`,
     model,
     task: 'research',
     taskLabel: 'imported session',
@@ -1672,6 +1692,7 @@ function injectNextReplayEvent() {
   replayIndex += 1;
   replayProgress.textContent = `${number} / ${replayData.events.length}`;
   const est = replayEstimate(replayData, event, number);
+  const promptText = event.prompt?.trim() || `prompt #${number} · ${replayData.providerLabel}`;
 
   billNo += 1;
   document.body.classList.add('has-chat');
@@ -1679,9 +1700,9 @@ function injectNextReplayEvent() {
   window.requestAnimationFrame(() => renderPipes(pipesEl));
   window.setTimeout(() => renderPipes(pipesEl), 420);
   chatTitle.textContent = `${replayData.providerLabel} session`;
-  addUserMessage(`prompt #${number} · ${replayData.providerLabel}`, billNo);
+  addUserMessage(promptText, billNo);
   const slip = addSlipMessage(est, billNo);
-  sessionItems.push({ id: billNo, prompt: est.prompt, estimate: est });
+  sessionItems.push({ id: billNo, prompt: promptText, estimate: est });
   invalidateBillShare();
   startPour(est, slip);
   window.requestAnimationFrame(() => scrollToBottom(prefersReducedMotion() ? 'auto' : 'smooth'));

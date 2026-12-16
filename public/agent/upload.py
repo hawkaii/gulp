@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Gulp agent helper: find the newest coding-session transcript, sum its tokens, upload totals, print a share link.
 
-Only token totals are sent. Prompt text, code and file contents stay on this machine.
+Token totals, per-prompt token counts and user prompt text are sent for the simulation.
+Tool output, file attachments and assistant replies stay on this machine.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import urllib.request
 
 DEFAULT_ENDPOINT = "https://gulp.gradientdescent.wiki"
 PROVIDERS = ("claude-code", "codex", "opencode")
+MAX_PROMPT_CHARS = 1000
 
 
 def num(value) -> int:
@@ -24,6 +26,34 @@ def num(value) -> int:
     if isinstance(value, (int, float)) and value == value:
         return max(0, int(value))
     return 0
+
+
+def extract_prompt(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        chunks = []
+        for part in value:
+            if isinstance(part, str):
+                chunks.append(part)
+            elif isinstance(part, dict):
+                text = part.get("text")
+                if isinstance(text, str) and part.get("type") != "tool_result":
+                    chunks.append(text)
+        return "\n".join(chunks)
+    if isinstance(value, dict):
+        if isinstance(value.get("text"), str):
+            return value["text"]
+        if isinstance(value.get("message"), str):
+            return value["message"]
+    return ""
+
+
+def clean_prompt(text: str) -> str:
+    cleaned = text.replace("\r", "").strip()
+    if len(cleaned) > MAX_PROMPT_CHARS:
+        return cleaned[: MAX_PROMPT_CHARS - 1] + "…"
+    return cleaned
 
 
 def new_event() -> dict:
@@ -47,6 +77,10 @@ def condense(events: list, max_events: int = 400) -> list:
     for index, event in enumerate(kept):
         bucket = min(max_events - 1, int(index / len(kept) * max_events))
         add_event(merged[bucket], event)
+        if event.get("prompt"):
+            existing = merged[bucket].get("prompt")
+            combined = f"{existing}\n{event['prompt']}" if existing else str(event["prompt"])
+            merged[bucket]["prompt"] = clean_prompt(combined)
     return [e for e in merged if event_total(e) > 0]
 
 
@@ -129,6 +163,9 @@ def parse_claude(text: str) -> dict:
                         seen_prompts.add(key)
                         prompts += 1
                         flush()
+                        prompt = clean_prompt(extract_prompt(content))
+                        if prompt:
+                            current["prompt"] = prompt
         if entry.get("type") == "assistant":
             message = entry.get("message") or {}
             if not isinstance(message, dict):
@@ -192,6 +229,11 @@ def parse_codex(text: str) -> dict:
                 seen_prompts.add(key)
                 prompts += 1
                 flush()
+                prompt = clean_prompt(
+                    extract_prompt(payload.get("message") or payload.get("text") or payload.get("prompt"))
+                )
+                if prompt:
+                    current["prompt"] = prompt
         elif payload.get("type") == "token_count":
             info = payload.get("info")
             if not isinstance(info, dict):
@@ -254,6 +296,19 @@ def parse_opencode(text: str) -> dict:
         if role == "user":
             prompts += 1
             flush()
+            prompt = clean_prompt(
+                extract_prompt(
+                    mi.get("text")
+                    if mi.get("text") is not None
+                    else mi.get("content")
+                    if mi.get("content") is not None
+                    else msg.get("parts")
+                    if msg.get("parts") is not None
+                    else mi.get("parts")
+                )
+            )
+            if prompt:
+                current["prompt"] = prompt
             continue
         if role != "assistant":
             continue

@@ -127,9 +127,9 @@
           <p>
             Each belly fills with the water since the last blast:
             <code>log10(1 + mL) / log10(1 + 20)</code>. A round belly shows from about 2 mL, the huge one from
-            about 11 mL, and at 20 mL both characters blast off, bounce around the page for a few seconds and
-            deflate on landing. Click a flying character to kick it. It is cartoon pacing, not a hidden
-            calculation.
+            about 11 mL, and at 20 mL both characters blast off with water jets firing from their legs, bounce
+            around the page, and glide back to land with a cartoon squash before the belly deflates. Click a
+            flying character to kick it. It is cartoon pacing, not a hidden calculation.
           </p>
         </section>
 
@@ -137,9 +137,10 @@
           <h2><span class="q-tag">Q</span>Can I share my water bill?</h2>
           <p>
             Yes. Open the finish bill and press <strong>share on X</strong> or <strong>copy link</strong>.
-            Gulp makes a link like <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> and stores only
-            token totals and per-prompt token counts, never prompt text or code. Anyone who opens the link
-            sees the session replay on Gulp and its water bill. On a phone you can also use the native share
+            Gulp makes a link like <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> and stores token
+            totals, per-prompt token counts and prompt text for the simulation. It does not store assistant
+            replies, tool output or file attachments. Anyone who opens the link sees the session replay on
+            Gulp with the real prompt text and its water bill. On a phone you can also use the native share
             sheet.
           </p>
         </section>
@@ -147,13 +148,14 @@
         <section class="qa">
           <h2><span class="q-tag">Q</span>Do you send or store my prompts?</h2>
           <p>
-            No prompts are sent or stored. Gulp has one small backend on Cloudflare: the leaderboard and the
-            shareable session links. A leaderboard post sends only your X username, the session millilitres
-            and the prompt count. A share link, from an agent upload or from the bill's share buttons, stores
-            only token totals and per-prompt token counts, never prompt text or code. Toy prompts stay in the
-            open browser tab and vanish when you clear the session or reload. Your X username is kept in this browser's local storage so you do not retype
-            it every visit. There are no analytics or cookies. Fonts and model data are bundled with the
-            page. External links open only when you click them.
+            Gulp has one small backend on Cloudflare: the leaderboard and the shareable session links. A
+            leaderboard post sends only your X username, the session millilitres and the prompt count. A
+            share link, from an agent upload or from the bill's share buttons, stores token totals,
+            per-prompt token counts and prompt text for the simulation. It does not store assistant replies,
+            tool output or file attachments. Toy prompts stay in the open browser tab unless you share the
+            bill, and vanish when you clear the session or reload. Your X username is kept in this browser's
+            local storage so you do not retype it every visit. There are no analytics or cookies. Fonts and
+            model data are bundled with the page. External links open only when you click them.
           </p>
         </section>
 
@@ -162,11 +164,12 @@
           <p>
             Yes. Open the import sheet and press <strong>copy prompt</strong>. Paste it into Claude Code,
             Codex or OpenCode. At the end of the session the agent runs the Gulp helper script, which finds
-            the newest session transcript on your machine, sums token totals locally and posts only those
-            numbers. It prints a link like <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> that opens
-            Gulp in replay mode: prompts are added to the chat one by one at about a one-second delay, and the
-            real per-prompt token counts drive the water, drops, belly growth and blasts. No transcript,
-            prompt text or code leaves your machine.
+            the newest session transcript on your machine, sums token totals locally and posts token totals,
+            per-prompt token counts and user prompt text. It prints a link like
+            <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> that opens Gulp in replay mode: the real
+            prompt text is added to the chat one by one at about a one-second delay, and the real per-prompt
+            token counts drive the water, drops, belly growth and blasts. Tool output, assistant replies,
+            file attachments and the rest of the transcript stay on your machine.
           </p>
         </section>
 
