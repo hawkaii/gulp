@@ -7,6 +7,7 @@ export default defineConfig({
       input: {
         main: 'index.html',
         faq: 'faq/index.html',
+        leaderboard: 'leaderboard/index.html',
       },
     },
   },

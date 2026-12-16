@@ -117,6 +117,10 @@ const billItemsEl = $<HTMLOListElement>('#bill-items');
 const glassLabel = $<HTMLElement>('#glass-label');
 const glassSub = $<HTMLElement>('#glass-sub');
 const glassWater = document.getElementById('glass-water-level');
+const leagueForm = $<HTMLFormElement>('#league-form');
+const leagueHandle = $<HTMLInputElement>('#league-handle');
+const leagueSubmit = $<HTMLButtonElement>('#league-submit');
+const leagueMsg = $<HTMLElement>('#league-msg');
 
 const state = {
   soundOn: true,
@@ -898,8 +902,74 @@ function closeBill() {
   billModal.hidden = true;
 }
 
+/* ---------- leaderboard ---------- */
+
+const HANDLE_RE = /^[A-Za-z0-9_]{2,15}$/;
+let lastHandle = '';
+
+function setLeagueMsg(text: string, tone: 'idle' | 'ok' | 'err' = 'idle') {
+  leagueMsg.textContent = text;
+  leagueMsg.dataset.tone = tone;
+}
+
+async function postScore() {
+  const handle = leagueHandle.value.trim().replace(/^@+/, '');
+  if (!HANDLE_RE.test(handle)) {
+    setLeagueMsg('Use 2–15 letters, numbers or _ for your X username.', 'err');
+    leagueHandle.focus();
+    return;
+  }
+  if (state.session.prompts === 0) return;
+
+  leagueSubmit.disabled = true;
+  leagueSubmit.textContent = 'posting…';
+  setLeagueMsg('Posting your score…');
+
+  try {
+    const res = await fetch('/api/leaderboard', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        handle,
+        ml: Math.round(state.session.ml * 100) / 100,
+        prompts: state.session.prompts,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { rank?: number; top10?: boolean; error?: string }
+      | null;
+    if (!res.ok || !data || typeof data.rank !== 'number') {
+      setLeagueMsg(data?.error ?? 'Could not reach the wall. Try again.', 'err');
+      return;
+    }
+    lastHandle = handle;
+    leagueHandle.value = handle;
+    setLeagueMsg(
+      data.top10
+        ? `#${data.rank} on the wall. Top 10 shout-out!`
+        : `#${data.rank} on the wall. Drink more to climb.`,
+      'ok',
+    );
+  } catch {
+    setLeagueMsg('Could not reach the wall. Check your connection.', 'err');
+  } finally {
+    leagueSubmit.disabled = false;
+    leagueSubmit.textContent = 'post score';
+  }
+}
+
+leagueForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void postScore();
+});
+
 function openBill() {
   if (state.session.prompts === 0 || state.pouring) return;
+
+  leagueSubmit.disabled = false;
+  leagueSubmit.textContent = 'post score';
+  if (!leagueHandle.value && lastHandle) leagueHandle.value = lastHandle;
+  setLeagueMsg('Post your session total. One best score per X username.');
 
   billTotalEl.textContent = formatMl(state.session.ml);
   billCompareEl.textContent = compareWater(state.session.ml);

@@ -7,6 +7,7 @@ A parody chat toy: type an AI prompt, watch the model estimate its water bill, a
 - **No sidebar.** One chat thread. A top scoreboard shows the running water score, drops and prompts.
 - **Big drinkers.** Once the chat starts, Ram and Dario grow to 30vw and the chat column narrows to 540px. They may overlap old chat.
 - **Tap pipes.** Two steel pipes with a brass tap manifold, brass collars and flared nozzles run from the tap to just above each mouth. The water travels sideways through the pipes and falls into the open mouths. On small screens the pipes are hidden and the drops arc from the tap.
+- **Wall of Thirst leaderboard.** The game: drink as much water as you can in one session. From the finish bill, post your session total with your X username. One best score per handle, ranked by mL. Top 10 get a shout-out and link to their X profile. Page: `/leaderboard/`.
 - **One compact slip per prompt.** No full receipt in the chat.
 - **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
 - **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
@@ -45,6 +46,18 @@ bun run build
 bun run preview
 ```
 
+## Hosting
+
+Live at https://gulp.gradientdescent.wiki/ on Cloudflare Worker `gulp`: static assets from `dist/` plus a small Worker script for the leaderboard API (`/api/leaderboard`) backed by D1 database `gulp-leaderboard`.
+
+```sh
+npx wrangler d1 migrations apply gulp-leaderboard --remote
+bun run build
+CLOUDFLARE_ACCOUNT_ID=be81ede150ef513d9cca95557a5ef702 npx wrangler deploy
+```
+
+Local full stack (Worker + D1 + built site): `bun run build`, then `npx wrangler dev`.
+
 ## Files
 
 - `index.html` — shell, chat, scoreboard, session bill, glass and belly overlays
@@ -55,4 +68,10 @@ bun run preview
 - `src/flight.ts` — balloon flight: 2D physics, wall and pair bounces, kicks
 - `src/estimate.ts` — task-size and token → water/power/CO₂ estimate
 - `src/models.ts` — models.dev snapshot with efforts and prices
+- `worker/index.ts` — leaderboard API (GET/POST `/api/leaderboard`)
+- `migrations/` — D1 schema for `scores` and the write rate limit
+- `leaderboard/index.html`, `src/leaderboard.ts`, `src/leaderboard.css` — Wall of Thirst page
+- `faq/index.html`, `src/faq.ts`, `src/faq.css` — FAQ page
+- `wrangler.jsonc` — Worker `gulp`, static assets, D1 binding, custom domain
 - `public/art/` — generated characters at three belly stages (`sam-0..2.webp`, `dario-0..2.webp`) and the cartoon campus backdrop
+- `public/brand/` — Gradient Descent marks

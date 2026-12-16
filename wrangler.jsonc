@@ -1,10 +1,20 @@
 {
   "name": "gulp",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-16",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gulp-leaderboard",
+      "database_id": "e210b138-4dcb-4342-9826-187c0309af1c"
+    }
+  ],
   "routes": [{ "pattern": "gulp.gradientdescent.wiki", "custom_domain": true }]
 }

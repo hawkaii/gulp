@@ -136,9 +136,30 @@
         <section class="qa">
           <h2><span class="q-tag">Q</span>Do you send or store my prompts?</h2>
           <p>
-            No. Gulp has no backend, no analytics, no cookies and no local storage. Prompts stay in the open
-            browser tab and vanish when you clear the session or reload. Fonts and model data are bundled
-            with the page. External links open only when you click them.
+            No prompts are sent or stored. The toy has one small backend for the leaderboard: when you post a
+            score, it sends only your X username, the session millilitres and the prompt count. Prompts stay
+            in the open browser tab and vanish when you clear the session or reload. There are no analytics,
+            cookies or local storage. Fonts and model data are bundled with the page. External links open
+            only when you click them.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>How does the leaderboard work?</h2>
+          <p>
+            Open <a href="/leaderboard/">the Wall of Thirst</a>. The game: drink as much water as you can in
+            one session. When the pour ends, press <strong>finish &amp; bill</strong>, type your X username and
+            post the score. One best score is kept per handle. Ranks are by millilitres; ties go to whoever
+            got there first. The top 10 get a shout-out and a link to their X profile.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Can I cheat the leaderboard?</h2>
+          <p>
+            Yes, a little. The score comes from your browser, so it is an honor system. The server checks the
+            handle, caps the score range and rate-limits posts, but it does not re-run the estimate. It is a
+            toy. Please do not ruin the wall.
           </p>
         </section>
 
@@ -171,6 +192,8 @@
         <img src="/brand/gd-mark.png" alt="" width="18" height="16" />
         <span>made by <strong>@gradientdescent</strong></span>
       </a>
+      <span class="faq-sep" aria-hidden="true">·</span>
+      <a class="faq-home" href="/leaderboard/">Leaderboard</a>
       <span class="faq-sep" aria-hidden="true">·</span>
       <a class="faq-home" href="/">GULP</a>
     </footer>

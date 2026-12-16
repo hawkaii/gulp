@@ -103,8 +103,8 @@
             <p class="kicker"><span class="kicker-dot"></span> the water bill of a prompt</p>
             <h1>Type a prompt.<br /><span class="h1-soft">watch them <em>drink.</em></span></h1>
             <p class="welcome-copy">
-              Every prompt costs water. A small question is one thing. A whole website is another. Ram and
-              Dario drink the difference.
+              Every prompt costs water. Drink as much as you can: a small question is a sip, a whole website
+              is a gulp. Top 10 on the leaderboard get a shout-out.
             </p>
             <p class="welcome-note">
               GPT-6.3 Astra and friends · estimates from OpenAI, Jul 2026 · model info from models.dev
@@ -276,6 +276,30 @@
           </div>
         </div>
 
+        <div class="session-league">
+          <div class="league-head">
+            <span class="league-title">wall of thirst</span>
+            <span class="league-goal">top 10 get a shout-out</span>
+          </div>
+          <form class="league-form" id="league-form" autocomplete="off" novalidate>
+            <label class="sr-only" for="league-handle">Your X username</label>
+            <span class="league-at" aria-hidden="true">@</span>
+            <input
+              id="league-handle"
+              name="handle"
+              type="text"
+              maxlength="15"
+              placeholder="yourhandle"
+              spellcheck="false"
+              autocapitalize="off"
+              autocorrect="off"
+            />
+            <button class="league-submit" id="league-submit" type="submit">post score</button>
+          </form>
+          <p class="league-msg" id="league-msg" role="status" aria-live="polite"></p>
+          <a class="league-link" href="/leaderboard/">see the leaderboard →</a>
+        </div>
+
         <div class="session-actions">
           <button class="ghost-btn" id="keep-going" type="button">keep going</button>
           <button class="reset-btn session-new" id="new-session" type="button">new session</button>
@@ -289,6 +313,8 @@
         <img class="footer-mark" src="/brand/gd-mark.png" alt="" width="18" height="16" />
         <span>made by <strong>@gradientdescent</strong></span>
       </a>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <a class="footer-faq" href="/leaderboard/">Leaderboard</a>
       <span class="footer-sep" aria-hidden="true">·</span>
       <a class="footer-faq" href="/faq/">FAQ</a>
     </footer>

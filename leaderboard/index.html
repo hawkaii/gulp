@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GULP Leaderboard — drink as much as you can</title>
+    <meta
+      name="description"
+      content="The Wall of Thirst: who drank the most water with AI prompts. Top 10 get a shout-out with their X handle."
+    />
+    <meta name="theme-color" content="#cfe4ee" />
+    <link rel="canonical" href="https://gulp.gradientdescent.wiki/leaderboard/" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23cfe4ee'/%3E%3Cpath d='M16 4c0 0-9 10-9 16a9 9 0 0 0 18 0c0-6-9-16-9-16z' fill='%232f7fa8' stroke='%23151515' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="board-page">
+    <div class="paper" aria-hidden="true"></div>
+
+    <header class="board-top">
+      <a class="gd-brand" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
+        <img src="/brand/gd-mark.png" alt="" width="38" height="33" />
+        <span>Gradient Descent</span>
+      </a>
+      <a class="board-back" href="/">← back to GULP</a>
+    </header>
+
+    <main class="board-card">
+      <p class="board-kicker"><span class="kicker-dot"></span> wall of thirst</p>
+      <h1>Drink more.</h1>
+      <p class="board-lede">
+        The game: drink as much water as you can in one session. Every prompt fills the glass. Top 10 get a
+        shout-out with their X handle.
+      </p>
+
+      <p class="board-error" id="board-error" role="status" hidden></p>
+      <p class="board-empty" id="board-empty" hidden>
+        Nobody has drunk yet. <a href="/">Be the first →</a>
+      </p>
+
+      <section class="podium" id="podium" aria-label="Top three"></section>
+
+      <ol class="board-list" id="board-list" aria-label="Ranks four to ten"></ol>
+
+      <details class="board-rest" id="board-rest" hidden>
+        <summary>The rest of the wall <span id="board-rest-count"></span></summary>
+        <ol class="board-rest-list" id="board-rest-list"></ol>
+      </details>
+
+      <section class="board-you" aria-label="Find your rank">
+        <h2>Where am I?</h2>
+        <form class="board-find" id="board-find" autocomplete="off" novalidate>
+          <label class="sr-only" for="board-handle">Your X username</label>
+          <span class="board-at" aria-hidden="true">@</span>
+          <input
+            id="board-handle"
+            name="handle"
+            type="text"
+            maxlength="15"
+            placeholder="yourhandle"
+            spellcheck="false"
+            autocapitalize="off"
+            autocorrect="off"
+          />
+          <button type="submit">find me</button>
+        </form>
+        <p class="board-you-result" id="board-you-result" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="board-actions">
+        <a class="board-cta" href="/">Drink more →</a>
+        <a class="board-faq" href="/faq/">How it works</a>
+      </div>
+    </main>
+
+    <footer class="board-footer">
+      <a class="board-credit" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
+        <img src="/brand/gd-mark.png" alt="" width="18" height="16" />
+        <span>made by <strong>@gradientdescent</strong></span>
+      </a>
+      <span class="board-sep" aria-hidden="true">·</span>
+      <a class="board-home" href="/">GULP</a>
+      <span class="board-sep" aria-hidden="true">·</span>
+      <a class="board-home" href="/faq/">FAQ</a>
+    </footer>
+
+    <script type="module" src="/src/leaderboard.ts"></script>
+  </body>
+</html>
