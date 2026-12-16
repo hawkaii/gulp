@@ -117,6 +117,11 @@ a:focus-visible {
   inset: 0;
   background:
     radial-gradient(
+      ellipse 30% 28% at 50% 47%,
+      rgba(255, 250, 235, 0.24) 0%,
+      rgba(255, 250, 235, 0) 75%
+    ),
+    radial-gradient(
       880px 600px at 50% 30%,
       rgba(207, 228, 238, 0.94) 0%,
       rgba(207, 228, 238, 0.86) 38%,
@@ -136,6 +141,26 @@ a:focus-visible {
       rgba(207, 228, 238, 0) 17%
     ),
     linear-gradient(0deg, rgba(247, 240, 221, 0.34) 0%, rgba(247, 240, 221, 0) 26%);
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 72% 68% at 50% 46%,
+      rgba(8, 28, 38, 0) 36%,
+      rgba(8, 28, 38, 0.17) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(8, 28, 38, 0.06) 0%,
+      rgba(8, 28, 38, 0) 18%,
+      rgba(8, 28, 38, 0) 82%,
+      rgba(8, 28, 38, 0.09) 100%
+    );
 }
 
 #drops {
@@ -475,8 +500,7 @@ a:focus-visible {
   position: fixed;
   top: calc(var(--header-h) + 12px);
   left: 50%;
-  width: clamp(70px, 5.8vw, 86px);
-  transform: translateX(-50%);
+  width: clamp(70px, 5.8vw, 86px);  transform: translateX(-50%);
   z-index: 11;
   pointer-events: none;
   filter: drop-shadow(3px 4px 0 rgba(21, 21, 21, 0.18));
@@ -626,11 +650,13 @@ h1 {
 }
 
 .suggestions {
-  margin-top: 16px;
+  width: var(--col-w);
+  max-width: 720px;
+  margin: 12px auto 0;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  max-width: 670px;
 }
 
 .suggestion {
@@ -657,6 +683,10 @@ h1 {
   background: var(--acid);
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
+}
+
+.has-chat .suggestions {
+  display: none;
 }
 
 .welcome-note {
@@ -1789,6 +1819,60 @@ figcaption {
   }
 }
 
+/* ---------- desktop chat layout ---------- */
+
+@media (min-width: 1100px) and (min-height: 620px) {
+  body.has-chat .critter {
+    width: clamp(240px, 26vw, 400px);
+  }
+
+  body.has-chat .thread,
+  body.has-chat .composer {
+    width: min(
+      600px,
+      calc(
+        100vw - clamp(240px, 26vw, 400px) - clamp(240px, 26vw, 400px) - 88px
+      )
+    );
+    max-width: 600px;
+  }
+
+  body.has-chat .faucet {
+    width: clamp(120px, 9vw, 160px);
+  }
+
+  body.has-chat .chat-scroll {
+    margin-top: 112px;
+    padding-top: 0;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.25) 18px, #000 76px);
+    mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.25) 18px, #000 76px);
+  }
+
+  body.has-chat .messages {
+    padding-top: 84px;
+  }
+
+  body:not(.has-chat) .chat-main {
+    justify-content: center;
+    padding-bottom: 5vh;
+  }
+
+  body:not(.has-chat) .chat-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 0 24px;
+  }
+
+  body:not(.has-chat) .welcome {
+    padding-top: 0;
+  }
+
+  body:not(.has-chat) .composer-wrap {
+    padding-top: 18px;
+    padding-bottom: 0;
+  }
+}
+
 /* ---------- compact + mobile ---------- */
 
 @media (max-width: 1099px), (max-height: 620px) {
@@ -1899,6 +1983,10 @@ figcaption {
     width: clamp(38px, 6vw, 52px);
   }
 
+  body.has-chat .faucet {
+    width: clamp(64px, 12vw, 84px);
+  }
+
   .stage-gap {
     display: block;
     flex: none;
@@ -1944,6 +2032,10 @@ figcaption {
   .welcome-note {
     font-size: 7.5px;
     margin-top: 10px;
+  }
+
+  .suggestions {
+    display: none;
   }
 
   .critters {

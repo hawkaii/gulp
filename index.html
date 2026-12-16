@@ -21,6 +21,7 @@
     <div class="backdrop" aria-hidden="true">
       <img src="/art/campus.webp" alt="" />
     </div>
+    <div class="vignette" aria-hidden="true"></div>
 
     <header class="app-header">
       <div class="header-brand">
@@ -84,25 +85,6 @@
               Every prompt costs water. A small question is one thing. A whole website is another. Ram and
               Dario drink the difference.
             </p>
-            <div class="suggestions" aria-label="Try a prompt">
-              <button type="button" class="suggestion" data-prompt="What is a president?">
-                What is a president?
-              </button>
-              <button
-                type="button"
-                class="suggestion"
-                data-prompt="hey chatgpt can u tell me what is the recipe of chowmein would be"
-              >
-                hey chatgpt, what's the chowmein recipe?
-              </button>
-              <button
-                type="button"
-                class="suggestion"
-                data-prompt="Make a website where the president is running from the supporters like a game to prevent love bombed"
-              >
-                Make a website game where the president runs from supporters
-              </button>
-            </div>
             <p class="welcome-note">
               GPT-6.3 Astra and friends · estimates from OpenAI, Jul 2026 · model info from models.dev
             </p>
@@ -169,6 +151,26 @@
             </button>
           </div>
         </form>
+      </div>
+
+      <div class="suggestions" aria-label="Try a prompt">
+        <button type="button" class="suggestion" data-prompt="What is a president?">
+          What is a president?
+        </button>
+        <button
+          type="button"
+          class="suggestion"
+          data-prompt="hey chatgpt can u tell me what is the recipe of chowmein would be"
+        >
+          hey chatgpt, what's the chowmein recipe?
+        </button>
+        <button
+          type="button"
+          class="suggestion"
+          data-prompt="Make a website where the president is running from the supporters like a game to prevent love bombed"
+        >
+          Make a website game where the president runs from supporters
+        </button>
       </div>
     </main>
 
