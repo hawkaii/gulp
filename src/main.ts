@@ -9,13 +9,22 @@ import '@fontsource/caveat/600.css';
 import './style.css';
 
 import {
+  compareWater,
+  effortLabel,
   estimatePrompt,
   formatCo2,
   formatMl,
   formatWh,
   type Estimate,
 } from './estimate';
-import { waterMeterMarkup } from './meter';
+import {
+  DEFAULT_MODEL_ID,
+  MODELS,
+  contextLabel,
+  getModel,
+  priceLabel,
+  type Effort,
+} from './models';
 
 type Point = { x: number; y: number };
 type Who = 'sam' | 'dario';
@@ -40,6 +49,15 @@ type Splash = {
   parts: { vx: number; vy: number; r: number }[];
 };
 
+type SlipRefs = {
+  root: HTMLElement;
+  slip: HTMLElement;
+  water: HTMLElement;
+  sub: HTMLElement;
+};
+
+type SessionItem = { id: number; prompt: string; estimate: Estimate };
+
 const $ = <T extends HTMLElement>(selector: string): T => {
   const el = document.querySelector<T>(selector);
   if (!el) throw new Error(`Missing element: ${selector}`);
@@ -48,56 +66,65 @@ const $ = <T extends HTMLElement>(selector: string): T => {
 
 const canvas = $<HTMLCanvasElement>('#drops');
 const ctx = canvas.getContext('2d')!;
-const waterMeter = $<HTMLElement>('#water-meter');
-const waterMeterArt = $<HTMLElement>('#wm-art');
+const chatScroll = $<HTMLElement>('#chat-scroll');
+const messagesEl = $<HTMLElement>('#messages');
+const chatTitle = $<HTMLElement>('#chat-title');
+const scoreboard = $<HTMLElement>('#scoreboard');
+const scoreMlEl = $<HTMLElement>('#score-ml');
+const scoreDropsEl = $<HTMLElement>('#score-drops');
+const scorePromptsEl = $<HTMLElement>('#score-prompts');
+const scorePromptWord = $<HTMLElement>('#score-prompt-word');
+const finishBtn = $<HTMLButtonElement>('#finish-btn');
 const infoBtn = $<HTMLButtonElement>('#info-btn');
-waterMeterArt.innerHTML = waterMeterMarkup();
-const wmReadout = document.getElementById('wm-readout');
-const wmNeedle = document.getElementById('wm-needle');
-const GAUGE = { cx: 110, cy: 70 };
-
-function updateMeter(ml: number, total: number) {
-  const progress = total > 0 ? Math.min(Math.max(ml / total, 0), 1) : 0;
-  if (wmReadout) wmReadout.textContent = `${formatMl(ml)} mL`;
-  if (wmNeedle) {
-    wmNeedle.setAttribute(
-      'transform',
-      `rotate(${(-70 + progress * 140).toFixed(1)} ${GAUGE.cx} ${GAUGE.cy})`,
-    );
-  }
-}
 const form = $<HTMLFormElement>('#prompt-form');
-const input = $<HTMLInputElement>('#prompt');
+const input = $<HTMLTextAreaElement>('#prompt');
 const DEFAULT_PLACEHOLDER = input.placeholder;
-const promptWrap = $<HTMLDivElement>('.prompt-wrap');
-const receipt = $<HTMLElement>('#receipt');
-const faucet = $<HTMLElement>('#faucet');
-const spout = $<HTMLElement>('#spout');
+const sendBtn = $<HTMLButtonElement>('#send-btn');
+const sendLabel = $<HTMLElement>('.send-label');
+const modelBtn = $<HTMLButtonElement>('#model-btn');
+const modelBtnText = $<HTMLElement>('#model-btn-text');
+const modelMenu = $<HTMLElement>('#model-menu');
+const effortBtn = $<HTMLButtonElement>('#effort-btn');
+const effortBtnText = $<HTMLElement>('#effort-btn-text');
+const effortMenu = $<HTMLElement>('#effort-menu');
 const soundBtn = $<HTMLButtonElement>('#sound');
 const resetBtn = $<HTMLButtonElement>('#reset');
-const historyEl = $<HTMLElement>('#history');
-const historyList = $<HTMLUListElement>('#history-list');
-const nextBtn = $<HTMLButtonElement>('#next-btn');
+const faucet = $<HTMLElement>('#faucet');
+const spout = $<HTMLElement>('#spout');
+const stageGap = $<HTMLElement>('#stage-gap');
+const sessCompareEl = $<HTMLElement>('#sess-compare');
 
-const billNoEl = $<HTMLElement>('#bill-no');
-const billPromptEl = $<HTMLElement>('#bill-prompt');
-const billWaterEl = $<HTMLElement>('#bill-water');
-const billMultEl = $<HTMLElement>('#bill-mult');
+const billModal = $<HTMLElement>('#bill-modal');
+const billClose = $<HTMLButtonElement>('#bill-close');
+const keepGoingBtn = $<HTMLButtonElement>('#keep-going');
+const newSessionBtn = $<HTMLButtonElement>('#new-session');
+const billTotalEl = $<HTMLElement>('#bill-total');
+const billCompareEl = $<HTMLElement>('#bill-compare');
 const billWhEl = $<HTMLElement>('#bill-wh');
 const billCo2El = $<HTMLElement>('#bill-co2');
 const billOnsiteEl = $<HTMLElement>('#bill-onsite');
 const billDropsEl = $<HTMLElement>('#bill-drops');
-const billCompareEl = $<HTMLElement>('#bill-compare');
-
-const sessPromptsEl = $<HTMLElement>('#sess-prompts');
-const sessMlEl = $<HTMLElement>('#sess-ml');
-const sessDropsEl = $<HTMLElement>('#sess-drops');
-const sessCompareEl = $<HTMLElement>('#sess-compare');
+const billPromptsEl = $<HTMLElement>('#bill-prompts');
+const billTokensEl = $<HTMLElement>('#bill-tokens');
+const billItemsEl = $<HTMLOListElement>('#bill-items');
+const glassLabel = $<HTMLElement>('#glass-label');
+const glassSub = $<HTMLElement>('#glass-sub');
+const glassWater = document.getElementById('glass-water-level');
 
 const state = {
   soundOn: true,
-  session: { prompts: 0, ml: 0, drops: 0, billNo: 0 },
+  session: { prompts: 0, ml: 0, drops: 0, wh: 0, co2: 0, onsite: 0, tokens: 0 },
+  modelId: DEFAULT_MODEL_ID,
+  effort: 'auto' as 'auto' | Effort,
+  pouring: false,
 };
+const sessionItems: SessionItem[] = [];
+
+const isCompact = () =>
+  window.matchMedia('(max-width: 1099px), (max-height: 620px)').matches;
+const prefersReducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 let dpr = 1;
 function resizeCanvas() {
@@ -113,15 +140,60 @@ let runId = 0;
 let activeDrops: Drop[] = [];
 let splashes: Splash[] = [];
 let currentEstimate: Estimate | null = null;
+let currentSlip: SlipRefs | null = null;
 let totalDrops = 0;
-let totalMl = 0;
 let landed = 0;
 let liveMl = 0;
+let pendingFly = 0;
+let lastFlyAt = 0;
+let billNo = 0;
 
-const isSmallScreen = () =>
-  window.matchMedia('(max-width: 899px), (max-height: 619px)').matches;
-const prefersReducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- score ---------- */
+
+function teaspooons(ml: number): string {
+  const tsp = ml / 4.93;
+  if (ml === 0) return '0';
+  if (tsp < 0.01) return '<0.01';
+  return tsp.toFixed(2);
+}
+
+function renderScore() {
+  const total = state.session.ml + liveMl;
+  scoreMlEl.textContent = formatMl(total);
+  scoreDropsEl.textContent = String(state.session.drops + landed);
+  scorePromptsEl.textContent = String(state.session.prompts);
+  scorePromptWord.textContent = state.session.prompts === 1 ? 'prompt' : 'prompts';
+  sessCompareEl.textContent = `≈ ${teaspooons(total)} teaspoons gulped`;
+  finishBtn.disabled = state.pouring || state.session.prompts === 0;
+}
+
+function pulseScore() {
+  scoreboard.classList.remove('pulse');
+  void scoreboard.offsetWidth;
+  scoreboard.classList.add('pulse');
+}
+
+function flyScore(amount: number, fromX: number, fromY: number) {
+  const scoreRect = scoreboard.getBoundingClientRect();
+  const span = document.createElement('span');
+  span.className = 'score-fly';
+  span.textContent = `+${formatMl(amount)} mL`;
+  span.style.left = `${fromX}px`;
+  span.style.top = `${fromY}px`;
+  span.style.opacity = '1';
+  document.body.append(span);
+
+  const dx = scoreRect.left + scoreRect.width / 2 - fromX;
+  const dy = scoreRect.top + scoreRect.height / 2 - fromY;
+  window.requestAnimationFrame(() => {
+    span.style.transform = `translate(${dx}px, ${dy}px) scale(0.72)`;
+    span.style.opacity = '0';
+  });
+  window.setTimeout(() => span.remove(), 760);
+  pulseScore();
+}
+
+/* ---------- layout ---------- */
 
 function getSpawnPoint(): Point {
   const style = window.getComputedStyle(faucet);
@@ -129,7 +201,9 @@ function getSpawnPoint(): Point {
   if (style.display !== 'none' && rect.width > 0 && rect.bottom > 0) {
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 + 4 };
   }
-  return { x: window.innerWidth / 2, y: -24 };
+  const gap = stageGap.getBoundingClientRect();
+  if (gap.height > 0) return { x: gap.left + gap.width / 2, y: gap.top + 6 };
+  return { x: window.innerWidth / 2, y: 60 };
 }
 
 function getMouthPoint(who: Who): Point {
@@ -213,7 +287,9 @@ let lastGulpAt = -1;
 function ensureAudio() {
   if (!audio) {
     try {
-      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (Ctor) audio = new Ctor();
     } catch {
       audio = null;
@@ -280,18 +356,21 @@ function spawnDrop(who: Who, est: Estimate, run: number) {
     y: target.y + (Math.random() - 0.5) * 6,
   };
   const dir = p1.x < p0.x ? -1 : 1;
-  const spread = isSmallScreen() ? 38 : 78;
+  const small = isCompact();
+  const spread = small ? 32 : 78;
   const c: Point = {
     x: (p0.x + p1.x) / 2 + dir * (spread * 0.4 + Math.random() * spread),
     y: p0.y + (p1.y - p0.y) * (0.08 + Math.random() * 0.18),
   };
+  const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const baseDur = clamp(420 + dist * 0.72, 460, 820);
   activeDrops.push({
     p0: { x: p0.x + (Math.random() - 0.5) * 10, y: p0.y + Math.random() * 6 },
     c,
     p1,
     t0: performance.now(),
-    dur: prefersReducedMotion() ? 380 : 620 + Math.random() * 210,
-    size: 8.5 + Math.random() * 3,
+    dur: prefersReducedMotion() ? 360 : baseDur + Math.random() * 120,
+    size: (small ? 6.5 : 8.5) + Math.random() * 2.6,
     value: est.dropMl,
     who,
     run,
@@ -303,12 +382,20 @@ function landDrop(d: Drop) {
   if (d.run !== runId) return;
   landed += 1;
   liveMl += d.value;
-  updateMeter(liveMl, totalMl);
-  billWaterEl.textContent = formatMl(liveMl);
-  billDropsEl.textContent = `${landed} / ${totalDrops}`;
-  receipt.classList.remove('bump');
-  void receipt.offsetWidth;
-  receipt.classList.add('bump');
+  pendingFly += d.value;
+  if (currentSlip) {
+    currentSlip.water.textContent = formatMl(liveMl);
+    currentSlip.sub.textContent = `water swallowed · ${landed} / ${totalDrops} drops`;
+  }
+  renderScore();
+
+  const now = performance.now();
+  if (now - lastFlyAt > 300 || landed >= totalDrops) {
+    flyScore(pendingFly, d.p1.x, d.p1.y);
+    pendingFly = 0;
+    lastFlyAt = now;
+  }
+
   spawnSplash(d.p1.x, d.p1.y);
   triggerGulp(d.who);
   if (landed >= totalDrops) finishRun(d.run);
@@ -349,112 +436,135 @@ function tick(now: number) {
 }
 window.requestAnimationFrame(tick);
 
-/* ---------- receipt + session ---------- */
+/* ---------- chat ---------- */
 
-function renderSession() {
-  sessPromptsEl.textContent = String(state.session.prompts);
-  sessMlEl.textContent = formatMl(state.session.ml);
-  sessDropsEl.textContent = String(state.session.drops);
-  const tsp = state.session.ml / 4.93;
-  const shown = state.session.ml === 0 ? '0' : tsp < 0.01 ? '<0.01' : tsp.toFixed(2);
-  sessCompareEl.textContent = `≈ ${shown} teaspoons gulped`;
+function truncate(text: string, max = 46): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-function resetReceipt() {
-  receipt.classList.add('idle');
-  receipt.classList.remove('done', 'bump');
-  billNoEl.textContent = 'no. 000';
-  billPromptEl.textContent = 'your prompt goes here';
-  billWaterEl.textContent = '0.00';
-  billMultEl.textContent = '—';
-  billWhEl.textContent = '— Wh';
-  billCo2El.textContent = '— g';
-  billOnsiteEl.textContent = '— mL';
-  billDropsEl.textContent = '—';
-  billCompareEl.textContent = 'waiting for a prompt…';
+function nearBottom(): boolean {
+  return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 140;
 }
 
-function addHistoryChip(text: string, ml: number) {
-  const li = document.createElement('li');
-  li.className = 'history-chip';
-  const prompt = document.createElement('span');
-  prompt.className = 'chip-text';
-  prompt.textContent = `“${text}”`;
-  prompt.title = text;
-  const drop = document.createElement('span');
-  drop.className = 'chip-drop';
-  drop.innerHTML =
-    '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.5C12 1.5 3.5 12 3.5 17.5a8.5 8.5 0 0 0 17 0C20.5 12 12 1.5 12 1.5Z"/></svg>';
-  const amount = document.createElement('strong');
-  amount.className = 'chip-ml';
-  amount.textContent = `${formatMl(ml)} mL`;
-  li.append(prompt, drop, amount);
-  historyList.append(li);
-  historyEl.hidden = false;
-  historyList.scrollLeft = historyList.scrollWidth;
+function scrollToBottom(behavior: ScrollBehavior = 'smooth') {
+  chatScroll.scrollTo({ top: chatScroll.scrollHeight, behavior });
 }
 
-function clearHistory() {
-  historyList.replaceChildren();
-  historyEl.hidden = true;
+function autoGrow() {
+  input.style.height = 'auto';
+  const max = 132;
+  const next = Math.min(input.scrollHeight, max);
+  input.style.height = `${next}px`;
+  input.style.overflowY = input.scrollHeight > max ? 'auto' : 'hidden';
+}
+
+function addUserMessage(text: string, id: number) {
+  const row = document.createElement('div');
+  row.className = 'msg user';
+  row.dataset.id = String(id);
+  const bubble = document.createElement('div');
+  bubble.className = 'user-bubble';
+  bubble.textContent = text;
+  row.append(bubble);
+  messagesEl.append(row);
+}
+
+function addSlipMessage(est: Estimate, id: number): SlipRefs {
+  const row = document.createElement('div');
+  row.className = 'msg assistant';
+  row.dataset.id = String(id);
+
+  const avatar = document.createElement('div');
+  avatar.className = 'assistant-avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = 'G';
+
+  const addonTags = est.addOns
+    .map((a) => `<span class="slip-tag addon">+ ${escapeHtml(a.label)}</span>`)
+    .join('');
+  const slip = document.createElement('div');
+  slip.className = 'water-slip';
+  slip.innerHTML = `
+    <div class="slip-head"><span>gulp</span><span>no. ${String(id).padStart(3, '0')}</span></div>
+    <div class="slip-main"><span class="slip-est">≈</span><span class="slip-ml">0.00</span><span class="slip-unit">mL</span></div>
+    <p class="slip-sub">water swallowed · 0 / ${est.drops} drops</p>
+    <div class="slip-tags">
+      <span class="slip-tag">${escapeHtml(est.taskLabel)}</span>
+      <span class="slip-tag">effort ${escapeHtml(effortLabel(est.effortChoice, est.effortUsed))}</span>
+      <span class="slip-tag">${escapeHtml(est.model.name)}</span>
+      ${addonTags}
+    </div>
+  `;
+
+  row.append(avatar, slip);
+  messagesEl.append(row);
+
+  return {
+    root: row,
+    slip,
+    water: slip.querySelector<HTMLElement>('.slip-ml')!,
+    sub: slip.querySelector<HTMLElement>('.slip-sub')!,
+  };
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }
 
 function finishRun(run: number) {
-  if (run !== runId || !currentEstimate) return;
+  if (run !== runId || !currentEstimate || !currentSlip) return;
   const est = currentEstimate;
+  const slip = currentSlip;
+  const wasNearBottom = nearBottom();
+
   faucet.classList.remove('pouring');
-  waterMeter.classList.remove('pouring');
-  updateMeter(est.waterMl, est.waterMl);
-  billWaterEl.textContent = formatMl(est.waterMl);
-  billWhEl.textContent = `${formatWh(est.wh)} Wh`;
-  billCo2El.textContent = `${formatCo2(est.co2G)} g`;
-  billOnsiteEl.textContent = `${formatMl(est.onsiteMl)} mL`;
-  billDropsEl.textContent = `${est.drops}`;
-  billCompareEl.textContent = est.compare;
-  receipt.classList.remove('bump');
-  receipt.classList.add('done');
+  slip.water.textContent = formatMl(est.waterMl);
+  slip.sub.textContent = `water swallowed · ${est.drops} drops`;
+  slip.slip.classList.add('done');
 
   state.session.prompts += 1;
   state.session.ml += est.waterMl;
   state.session.drops += est.drops;
-  renderSession();
-  addHistoryChip(est.text, est.waterMl);
+  state.session.wh += est.wh;
+  state.session.co2 += est.co2G;
+  state.session.onsite += est.onsiteMl;
+  state.session.tokens += est.activeTokens;
+
+  liveMl = 0;
+  landed = 0;
+  pendingFly = 0;
+  state.pouring = false;
+  sendBtn.disabled = false;
+  sendBtn.classList.remove('busy');
+  sendLabel.textContent = 'drop it';
+  renderScore();
+
+  if (wasNearBottom) scrollToBottom('smooth');
+  if (!isCompact()) input.focus();
 }
 
-function startPour(text: string) {
-  const est = estimatePrompt(text);
-  currentEstimate = est;
+function startPour(est: Estimate, slip: SlipRefs) {
   const run = ++runId;
-
   activeDrops = [];
   splashes = [];
   landed = 0;
   totalDrops = est.drops;
-  totalMl = est.waterMl;
   liveMl = 0;
-  updateMeter(0, totalMl);
-  waterMeter.classList.add('pouring');
+  pendingFly = 0;
+  lastFlyAt = 0;
+  currentEstimate = est;
+  currentSlip = slip;
 
-  state.session.billNo += 1;
-  receipt.classList.remove('idle', 'done', 'bump');
-  void receipt.offsetWidth;
-  billNoEl.textContent = `no. ${String(state.session.billNo).padStart(3, '0')}`;
-  billPromptEl.textContent = `“${text}”`;
-  billWaterEl.textContent = '0.00';
-  billMultEl.textContent = est.multLabel;
-  billWhEl.textContent = '— Wh';
-  billCo2El.textContent = '— g';
-  billOnsiteEl.textContent = '— mL';
-  billDropsEl.textContent = `0 / ${est.drops}`;
-  billCompareEl.textContent = `${est.label} · pouring…`;
+  state.pouring = true;
+  sendBtn.disabled = true;
+  sendBtn.classList.add('busy');
+  sendLabel.textContent = 'pouring…';
   faucet.classList.add('pouring');
-  document.body.classList.add('has-bill');
-
-  if (isSmallScreen()) {
-    window.setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 60);
-  }
+  renderScore();
 
   const stagger = prefersReducedMotion()
     ? 55
@@ -474,31 +584,355 @@ function startPour(text: string) {
   }
 }
 
-/* ---------- events ---------- */
+/* ---------- menus ---------- */
+
+let openMenu: 'model' | 'effort' | null = null;
+
+function renderModelMenu() {
+  modelMenu.replaceChildren();
+  const top = document.createElement('div');
+  top.className = 'menu-label';
+  top.textContent = 'model';
+  modelMenu.append(top);
+
+  for (const m of MODELS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `menu-item${m.id === state.modelId ? ' selected' : ''}`;
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(m.id === state.modelId));
+    btn.dataset.model = m.id;
+
+    const main = document.createElement('span');
+    main.className = 'menu-item-main';
+    const name = document.createElement('strong');
+    name.textContent = m.name;
+    const sub = document.createElement('small');
+    sub.textContent = `${m.lab} · ${contextLabel(m)}`;
+    main.append(name, sub);
+
+    const price = document.createElement('span');
+    price.className = 'menu-item-price';
+    price.textContent = priceLabel(m);
+    btn.append(main, price);
+
+    btn.addEventListener('click', () => {
+      state.modelId = m.id;
+      if (state.effort !== 'auto' && !m.efforts?.includes(state.effort)) {
+        state.effort = 'auto';
+      }
+      updateControlLabels();
+      renderModelMenu();
+      renderEffortMenu();
+      setMenu(null);
+    });
+    modelMenu.append(btn);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'menu-foot';
+  foot.textContent = 'Model data: models.dev (MIT) · prices USD / 1M tokens';
+  modelMenu.append(foot);
+}
+
+function renderEffortMenu() {
+  effortMenu.replaceChildren();
+  const model = getModel(state.modelId);
+  const top = document.createElement('div');
+  top.className = 'menu-label';
+  top.textContent = 'reasoning effort';
+  effortMenu.append(top);
+
+  const auto = document.createElement('button');
+  auto.type = 'button';
+  auto.className = `menu-item${state.effort === 'auto' ? ' selected' : ''}`;
+  auto.setAttribute('role', 'option');
+  auto.setAttribute('aria-selected', String(state.effort === 'auto'));
+  const autoMain = document.createElement('span');
+  autoMain.className = 'menu-item-main';
+  const autoName = document.createElement('strong');
+  autoName.textContent = 'auto';
+  const autoSub = document.createElement('small');
+  autoSub.textContent = 'picks effort from task size';
+  autoMain.append(autoName, autoSub);
+  auto.append(autoMain);
+  auto.addEventListener('click', () => {
+    state.effort = 'auto';
+    updateControlLabels();
+    renderEffortMenu();
+    setMenu(null);
+  });
+  effortMenu.append(auto);
+
+  const desc: Record<Effort, string> = {
+    none: 'no thinking tokens',
+    low: 'light thinking',
+    medium: 'balanced',
+    high: 'more thinking',
+    xhigh: 'heavy thinking',
+    max: 'longest thinking',
+  };
+
+  for (const effort of model.efforts ?? []) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `menu-item${state.effort === effort ? ' selected' : ''}`;
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(state.effort === effort));
+    const main = document.createElement('span');
+    main.className = 'menu-item-main';
+    const strong = document.createElement('strong');
+    strong.textContent = effort;
+    const small = document.createElement('small');
+    small.textContent = desc[effort];
+    main.append(strong, small);
+    btn.append(main);
+    btn.addEventListener('click', () => {
+      state.effort = effort;
+      updateControlLabels();
+      renderEffortMenu();
+      setMenu(null);
+    });
+    effortMenu.append(btn);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'menu-foot';
+  foot.textContent = 'Thinking tokens count as output tokens.';
+  effortMenu.append(foot);
+}
+
+function updateControlLabels() {
+  modelBtnText.textContent = getModel(state.modelId).shortName;
+  effortBtnText.textContent = state.effort;
+}
+
+function setMenu(which: 'model' | 'effort' | null) {
+  openMenu = which;
+  modelMenu.hidden = which !== 'model';
+  effortMenu.hidden = which !== 'effort';
+  modelBtn.setAttribute('aria-expanded', String(which === 'model'));
+  effortBtn.setAttribute('aria-expanded', String(which === 'effort'));
+}
+
+modelBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setMenu(openMenu === 'model' ? null : 'model');
+});
+effortBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setMenu(openMenu === 'effort' ? null : 'effort');
+});
+document.addEventListener('click', (event) => {
+  const target = event.target as Element | null;
+  if (openMenu && !target?.closest('.menu-wrap')) setMenu(null);
+});
+
+/* ---------- info note ---------- */
+
+function setInfoOpen(open: boolean) {
+  scoreboard.classList.toggle('info-open', open);
+  infoBtn.setAttribute('aria-expanded', String(open));
+}
+
+infoBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setInfoOpen(!scoreboard.classList.contains('info-open'));
+});
+
+document.addEventListener('click', (event) => {
+  const target = event.target as Node | null;
+  if (target && !scoreboard.contains(target)) setInfoOpen(false);
+});
+
+/* ---------- session bill ---------- */
+
+function closeBill() {
+  billModal.hidden = true;
+}
+
+function openBill() {
+  if (state.session.prompts === 0 || state.pouring) return;
+
+  billTotalEl.textContent = formatMl(state.session.ml);
+  billCompareEl.textContent = compareWater(state.session.ml);
+  billWhEl.textContent = `${formatWh(state.session.wh)} Wh`;
+  billCo2El.textContent = `${formatCo2(state.session.co2)} g`;
+  billOnsiteEl.textContent = `${formatMl(state.session.onsite)} mL`;
+  billDropsEl.textContent = String(state.session.drops);
+  billPromptsEl.textContent = String(state.session.prompts);
+  billTokensEl.textContent = state.session.tokens.toLocaleString('en-US');
+
+  billItemsEl.replaceChildren();
+  for (const item of sessionItems) {
+    const li = document.createElement('li');
+    const prompt = document.createElement('span');
+    prompt.className = 'bill-item-prompt';
+    prompt.textContent = item.prompt;
+    prompt.title = item.prompt;
+
+    const meta = document.createElement('span');
+    meta.className = 'bill-item-meta';
+    meta.textContent = `${item.estimate.taskLabel} · ${item.estimate.model.shortName} · ${effortLabel(
+      item.estimate.effortChoice,
+      item.estimate.effortUsed,
+    )}`;
+
+    const ml = document.createElement('span');
+    ml.className = 'bill-item-ml';
+    ml.textContent = `${formatMl(item.estimate.waterMl)} mL`;
+
+    li.append(prompt, meta, ml);
+    billItemsEl.append(li);
+  }
+
+  const glasses = state.session.ml / 250;
+  const full = Math.floor(glasses);
+  const frac = glasses - full;
+  const pct = frac * 100;
+  const pctText = pct >= 10 ? String(Math.round(pct)) : pct.toFixed(1).replace(/\.0$/, '');
+  const glassCount =
+    glasses < 0.1 ? glasses.toFixed(3) : glasses.toFixed(2);
+  glassLabel.textContent = `${glassCount} × 250 mL glass`;
+  glassSub.textContent =
+    full > 0
+      ? `${full} full glass${full === 1 ? '' : 'es'} + ${pctText}% of one`
+      : `${pctText}% of a 250 mL glass`;
+
+  if (glassWater) {
+    const visualFrac = full > 0 && frac === 0 ? 1 : frac;
+    const minFill = glasses > 0 ? 0.02 : 0;
+    const offset = (1 - clamp(Math.max(visualFrac, minFill), 0, 1)) * 172;
+    glassWater.style.transition = 'none';
+    glassWater.style.transform = 'translateY(180px)';
+    window.requestAnimationFrame(() => {
+      glassWater.style.transition = '';
+      glassWater.style.transform = `translateY(${offset}px)`;
+    });
+  }
+
+  billModal.hidden = false;
+  billClose.focus();
+}
+
+billClose.addEventListener('click', closeBill);
+keepGoingBtn.addEventListener('click', closeBill);
+newSessionBtn.addEventListener('click', () => {
+  closeBill();
+  resetSession();
+});
+billModal.addEventListener('click', (event) => {
+  if (event.target === billModal) closeBill();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    if (!billModal.hidden) closeBill();
+    setInfoOpen(false);
+    setMenu(null);
+  }
+});
+
+/* ---------- submit + reset ---------- */
+
+function shakeComposer() {
+  form.classList.remove('shake');
+  void form.offsetWidth;
+  form.classList.add('shake');
+}
+
+function submitPrompt(raw: string) {
+  const text = raw.trim();
+  if (!text || state.pouring) return;
+
+  const model = getModel(state.modelId);
+  const estimate = estimatePrompt(text, model, state.effort);
+  billNo += 1;
+
+  input.value = '';
+  input.placeholder = 'Message Gulp…';
+  autoGrow();
+
+  document.body.classList.add('has-chat');
+  chatTitle.textContent = truncate(text, 46);
+  addUserMessage(text, billNo);
+  const slip = addSlipMessage(estimate, billNo);
+  sessionItems.push({ id: billNo, prompt: text, estimate });
+
+  startPour(estimate, slip);
+  window.requestAnimationFrame(() => scrollToBottom('smooth'));
+
+  if (isCompact()) input.blur();
+  else input.focus();
+}
+
+function resetSession() {
+  runId += 1;
+  activeDrops = [];
+  splashes = [];
+  currentEstimate = null;
+  currentSlip = null;
+  totalDrops = 0;
+  landed = 0;
+  liveMl = 0;
+  pendingFly = 0;
+  billNo = 0;
+  sessionItems.length = 0;
+  state.pouring = false;
+  state.session = { prompts: 0, ml: 0, drops: 0, wh: 0, co2: 0, onsite: 0, tokens: 0 };
+
+  faucet.classList.remove('pouring');
+  document.body.classList.remove('has-chat');
+  messagesEl.replaceChildren();
+  chatTitle.textContent = 'New chat';
+  chatScroll.scrollTo({ top: 0 });
+  closeBill();
+  setMenu(null);
+  setInfoOpen(false);
+
+  sendBtn.disabled = false;
+  sendBtn.classList.remove('busy');
+  sendLabel.textContent = 'drop it';
+  input.value = '';
+  input.placeholder = DEFAULT_PLACEHOLDER;
+  autoGrow();
+  renderScore();
+  if (!isCompact()) input.focus();
+}
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const text = input.value.trim();
   if (!text) {
-    promptWrap.classList.remove('shake');
-    void promptWrap.offsetWidth;
-    promptWrap.classList.add('shake');
+    shakeComposer();
     input.focus();
     return;
   }
+  if (state.pouring) return;
   ensureAudio();
-  startPour(text);
-  input.value = '';
-  input.placeholder = 'ask another prompt…';
-  if (isSmallScreen()) {
-    input.blur();
-  } else {
-    input.focus();
-  }
+  submitPrompt(text);
 });
 
-input.addEventListener('input', () => promptWrap.classList.remove('shake'));
+input.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!state.pouring) form.requestSubmit();
+  }
+});
+input.addEventListener('input', () => {
+  form.classList.remove('shake');
+  autoGrow();
+});
 
+document.querySelectorAll<HTMLButtonElement>('.suggestion').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (state.pouring) return;
+    const text = btn.dataset.prompt ?? btn.textContent ?? '';
+    ensureAudio();
+    submitPrompt(text);
+  });
+});
+
+finishBtn.addEventListener('click', openBill);
 soundBtn.addEventListener('click', () => {
   state.soundOn = !state.soundOn;
   soundBtn.setAttribute('aria-pressed', String(state.soundOn));
@@ -521,45 +955,10 @@ soundBtn.addEventListener('click', () => {
   }
 });
 
-resetBtn.addEventListener('click', () => {
-  runId += 1;
-  activeDrops = [];
-  splashes = [];
-  currentEstimate = null;
-  totalMl = 0;
-  faucet.classList.remove('pouring');
-  waterMeter.classList.remove('pouring');
-  updateMeter(0, 1);
-  state.session = { prompts: 0, ml: 0, drops: 0, billNo: 0 };
-  document.body.classList.remove('has-bill');
-  resetReceipt();
-  clearHistory();
-  renderSession();
-  input.value = '';
-  input.placeholder = DEFAULT_PLACEHOLDER;
-  input.focus();
-});
+resetBtn.addEventListener('click', resetSession);
 
-nextBtn.addEventListener('click', () => {
-  receipt.classList.remove('done');
-  input.focus();
-});
-
-function setInfoOpen(open: boolean) {
-  waterMeter.classList.toggle('info-open', open);
-  infoBtn.setAttribute('aria-expanded', String(open));
-}
-
-infoBtn.addEventListener('click', (event) => {
-  event.stopPropagation();
-  setInfoOpen(!waterMeter.classList.contains('info-open'));
-});
-
-document.addEventListener('click', (event) => {
-  const target = event.target as Node | null;
-  if (target && !waterMeter.contains(target)) setInfoOpen(false);
-});
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') setInfoOpen(false);
-});
+renderModelMenu();
+renderEffortMenu();
+updateControlLabels();
+renderScore();
+autoGrow();

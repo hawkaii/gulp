@@ -8,6 +8,7 @@
       name="description"
       content="Type any AI prompt and watch cartoon CEOs drink the water it costs. A parody water meter based on OpenAI's July 2026 inference study."
     />
+    <meta name="theme-color" content="#cfe4ee" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23cfe4ee'/%3E%3Cpath d='M16 4c0 0-9 10-9 16a9 9 0 0 0 18 0c0-6-9-16-9-16z' fill='%232f7fa8' stroke='%23151515' stroke-width='2.5'/%3E%3C/svg%3E"
@@ -21,10 +22,42 @@
       <img src="/art/campus.webp" alt="" />
     </div>
 
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Gulp home">GULP<span class="brand-dot">.</span></a>
-      <p class="topline">a water meter for AI prompts <span class="sep">/</span> <em>parody, obviously</em></p>
-      <button class="sound" id="sound" type="button" aria-pressed="true">sound: on</button>
+    <header class="app-header">
+      <div class="header-brand">
+        <a class="brand" href="/" aria-label="Gulp home">GULP<span class="brand-dot">.</span></a>
+        <span class="chat-title" id="chat-title">New chat</span>
+      </div>
+
+      <div class="scoreboard" id="scoreboard">
+        <div class="score-label-row">
+          <span class="score-label">water swallowed</span>
+          <button
+            class="info-btn"
+            id="info-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="info-pop"
+            aria-label="Why does a prompt use this much water?"
+          >
+            i
+          </button>
+          <div class="info-pop" id="info-pop" role="tooltip">
+            <strong>Why more water?</strong>
+            <p>
+              Bigger answers need more water. A simple question is 1×. A build job is many steps, so it
+              counts much higher. Thinking tokens count as output. Typing a longer prompt alone changes very
+              little.
+            </p>
+          </div>
+        </div>
+        <div class="score-main"><span class="score-est">≈</span><strong id="score-ml">0.00</strong><span class="score-unit">mL</span></div>
+        <div class="score-sub"><strong id="score-drops">0</strong> drops <span class="dot">·</span> <strong id="score-prompts">0</strong> <span id="score-prompt-word">prompts</span></div>
+      </div>
+
+      <div class="header-actions">
+        <button class="finish-btn" id="finish-btn" type="button" disabled>finish &amp; bill</button>
+        <button class="sound" id="sound" type="button" aria-pressed="true">sound: on</button>
+      </div>
     </header>
 
     <div class="faucet" id="faucet" aria-hidden="true">
@@ -39,113 +72,105 @@
       <span class="faucet-spout" id="spout"></span>
     </div>
 
-    <main class="page">
-      <section class="hero">
-        <p class="kicker"><span class="kicker-dot"></span> the water bill of a prompt</p>
-        <h1>Type a prompt.<br /><span class="h1-soft">watch them <em>drink.</em></span></h1>
-        <form id="prompt-form" class="prompt-form" autocomplete="off" novalidate>
-          <label for="prompt" class="sr-only">Your prompt</label>
-          <div class="prompt-wrap">
-            <input
-              id="prompt"
-              name="prompt"
-              type="text"
-              maxlength="240"
-              spellcheck="false"
-              placeholder="hey chatgpt, what's the chowmein recipe?"
-            />
-          </div>
-          <button class="drop-btn" id="drop-btn" type="submit">
-            <span>drop it</span>
-            <svg viewBox="0 0 24 28" aria-hidden="true">
-              <path d="M12 1.5C12 1.5 3.5 12 3.5 17.5a8.5 8.5 0 0 0 17 0C20.5 12 12 1.5 12 1.5Z" />
-            </svg>
-          </button>
-        </form>
-        <p class="hero-foot">Estimates only, based on OpenAI's July 2026 inference study.</p>
-        <div class="history" id="history" hidden>
-          <span class="history-label" aria-hidden="true">already gulped</span>
-          <ul class="history-list" id="history-list" aria-label="Past prompts"></ul>
-        </div>
-        <div class="badge" aria-hidden="true">
-          <svg viewBox="0 0 120 120">
-            <defs>
-              <path id="badge-circle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
-            </defs>
-            <text>
-              <textPath href="#badge-circle" startOffset="0">PARODY · NOT AFFILIATED · JUST WATER ·</textPath>
-            </text>
-            <path class="badge-drop" d="M60 42c0 0-12 14-12 22a12 12 0 0 0 24 0c0-8-12-22-12-22z" />
-          </svg>
-        </div>
-      </section>
+    <main class="chat-main" id="chat-main">
+      <div class="stage-gap" id="stage-gap" aria-hidden="true"></div>
 
-      <aside class="receipt idle" id="receipt" aria-live="polite">
-        <span class="tape" aria-hidden="true"></span>
-        <div class="receipt-head">
-          <span>prompt bill</span>
-          <span id="bill-no">no. 000</span>
-        </div>
-        <div class="receipt-rule"></div>
-        <p class="receipt-prompt" id="bill-prompt">your prompt goes here</p>
-        <div class="receipt-water">
-          <span class="receipt-num" id="bill-water">0.00</span>
-          <span class="receipt-unit">mL</span>
-        </div>
-        <p class="receipt-sub">water swallowed <span id="bill-mult">—</span></p>
-        <div class="receipt-rule dashed"></div>
-        <dl class="receipt-grid">
-          <div>
-            <dt>electricity</dt>
-            <dd id="bill-wh">— Wh</dd>
-          </div>
-          <div>
-            <dt>CO₂</dt>
-            <dd id="bill-co2">— g</dd>
-          </div>
-          <div>
-            <dt>on-site water</dt>
-            <dd id="bill-onsite">— mL</dd>
-          </div>
-          <div>
-            <dt>drops</dt>
-            <dd id="bill-drops">—</dd>
-          </div>
-        </dl>
-        <p class="receipt-compare" id="bill-compare">waiting for a prompt…</p>
-        <div class="stamp" id="stamp" aria-hidden="true">SWALLOWED</div>
-        <button class="receipt-cta" id="next-btn" type="button">
-          ask another <span aria-hidden="true">↓</span>
-        </button>
-      </aside>
-    </main>
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="thread" id="thread">
+          <section class="welcome" id="welcome">
+            <p class="kicker"><span class="kicker-dot"></span> the water bill of a prompt</p>
+            <h1>Type a prompt.<br /><span class="h1-soft">watch them <em>drink.</em></span></h1>
+            <p class="welcome-copy">
+              Every prompt costs water. A small question is one thing. A whole website is another. Ram and
+              Dario drink the difference.
+            </p>
+            <div class="suggestions" aria-label="Try a prompt">
+              <button type="button" class="suggestion" data-prompt="What is a president?">
+                What is a president?
+              </button>
+              <button
+                type="button"
+                class="suggestion"
+                data-prompt="hey chatgpt can u tell me what is the recipe of chowmein would be"
+              >
+                hey chatgpt, what's the chowmein recipe?
+              </button>
+              <button
+                type="button"
+                class="suggestion"
+                data-prompt="Make a website where the president is running from the supporters like a game to prevent love bombed"
+              >
+                Make a website game where the president runs from supporters
+              </button>
+            </div>
+            <p class="welcome-note">
+              GPT-6.3 Astra and friends · estimates from OpenAI, Jul 2026 · model info from models.dev
+            </p>
+          </section>
 
-    <div class="water-meter" id="water-meter">
-      <div
-        class="wm-art"
-        id="wm-art"
-        role="img"
-        aria-label="Cartoon cooling water gauge that counts the water used by the data centre."
-      ></div>
-      <button
-        class="info-btn"
-        id="info-btn"
-        type="button"
-        aria-expanded="false"
-        aria-controls="info-pop"
-        aria-label="Why does a prompt use this much water?"
-      >
-        i
-      </button>
-      <div class="info-pop" id="info-pop" role="tooltip">
-        <strong>Why more water?</strong>
-        <p>
-          Bigger answers need more water. A simple recipe question is 1× (0.91 mL). A code or essay request
-          asks for more output, so it counts 2–3×. A long session adds up because every prompt counts.
-          Typing a longer prompt alone changes very little.
-        </p>
+          <div class="messages" id="messages" aria-live="polite"></div>
+        </div>
       </div>
-    </div>
+
+      <div class="composer-wrap">
+        <form class="composer" id="prompt-form" autocomplete="off" novalidate>
+          <label for="prompt" class="sr-only">Your prompt</label>
+          <textarea
+            id="prompt"
+            name="prompt"
+            rows="1"
+            maxlength="600"
+            spellcheck="false"
+            placeholder="Ask for a recipe, a script, or a whole website…"
+          ></textarea>
+          <div class="composer-bar">
+            <div class="composer-tools">
+              <div class="menu-wrap">
+                <button
+                  class="pill-btn model-btn"
+                  id="model-btn"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="model-menu"
+                >
+                  <svg class="spark" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z" />
+                  </svg>
+                  <span id="model-btn-text">GPT-6.3 Astra</span>
+                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+                <div class="menu model-menu" id="model-menu" role="listbox" hidden></div>
+              </div>
+              <div class="menu-wrap">
+                <button
+                  class="pill-btn effort-btn"
+                  id="effort-btn"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="effort-menu"
+                >
+                  effort: <strong id="effort-btn-text">auto</strong>
+                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+                <div class="menu effort-menu" id="effort-menu" role="listbox" hidden></div>
+              </div>
+            </div>
+            <button class="send-btn" id="send-btn" type="submit" aria-label="Drop prompt">
+              <span class="send-label">drop it</span>
+              <svg viewBox="0 0 24 28" aria-hidden="true">
+                <path d="M12 1.5C12 1.5 3.5 12 3.5 17.5a8.5 8.5 0 0 0 17 0C20.5 12 12 1.5 12 1.5Z" />
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
 
     <div class="critters" aria-label="Cartoon caricatures of Ram Altman and Dario Amodei waiting for water">
       <figure class="critter sam" id="sam" data-who="sam">
@@ -175,13 +200,62 @@
       </figure>
     </div>
 
+    <div class="modal-scrim" id="bill-modal" hidden>
+      <section class="session-bill" role="dialog" aria-modal="true" aria-labelledby="session-bill-title">
+        <button class="modal-close" id="bill-close" type="button" aria-label="Close bill">×</button>
+        <div class="session-head"><span>session bill</span><span id="session-date">today</span></div>
+        <div class="rule"></div>
+        <h2 id="session-bill-title">Water swallowed.</h2>
+        <div class="session-total"><span class="est-mark">≈</span><strong id="bill-total">0.00</strong><span class="bill-unit">mL</span></div>
+        <p class="session-compare" id="bill-compare">no prompts yet.</p>
+
+        <div class="session-body">
+          <div class="session-left">
+            <dl class="session-grid">
+              <div><dt>electricity</dt><dd id="bill-wh">— Wh</dd></div>
+              <div><dt>CO₂</dt><dd id="bill-co2">— g</dd></div>
+              <div><dt>on-site water</dt><dd id="bill-onsite">— mL</dd></div>
+              <div><dt>drops</dt><dd id="bill-drops">—</dd></div>
+              <div><dt>prompts</dt><dd id="bill-prompts">—</dd></div>
+              <div><dt>active tokens</dt><dd id="bill-tokens">—</dd></div>
+            </dl>
+            <ol class="bill-items" id="bill-items"></ol>
+          </div>
+
+          <div class="glass-block" aria-label="Water used compared with a 250 millilitre glass">
+            <svg class="glass" viewBox="0 0 150 210" aria-hidden="true">
+              <defs>
+                <clipPath id="glass-clip">
+                  <path d="M24 22 H126 L115 182 Q108 194 75 194 Q42 194 35 182 Z" />
+                </clipPath>
+              </defs>
+              <g clip-path="url(#glass-clip)">
+                <g id="glass-water-level">
+                  <rect x="10" y="16" width="130" height="190" fill="#2f7fa8" />
+                  <path d="M10 20 q20 -5 40 0 t40 0 t40 0" fill="none" stroke="#151515" stroke-width="2.5" />
+                  <ellipse cx="51" cy="74" rx="4" ry="9" fill="#7fc4e2" opacity="0.5" />
+                  <circle cx="95" cy="126" r="2.5" fill="#7fc4e2" opacity="0.55" />
+                </g>
+              </g>
+              <path d="M24 22 H126 L115 182 Q108 194 75 194 Q42 194 35 182 Z" fill="none" stroke="#151515" stroke-width="4.5" />
+              <path d="M24 22 H126" stroke="#151515" stroke-width="5" stroke-linecap="round" />
+              <ellipse cx="75" cy="22" rx="51" ry="6" fill="none" stroke="#151515" stroke-width="3" />
+              <path d="M31 64 H120 M33 116 H118" stroke="#151515" stroke-width="2" opacity="0.22" />
+            </svg>
+            <p class="glass-label" id="glass-label">0.00 × 250 mL glass</p>
+            <p class="glass-sub" id="glass-sub">0 full glasses</p>
+          </div>
+        </div>
+
+        <div class="session-actions">
+          <button class="ghost-btn" id="keep-going" type="button">keep going</button>
+          <button class="reset-btn session-new" id="new-session" type="button">new session</button>
+        </div>
+        <div class="stamp session-stamp" aria-hidden="true">SWALLOWED</div>
+      </section>
+    </div>
+
     <footer class="footer">
-      <div class="footer-total">
-        <span class="footer-label">this session</span>
-        <strong id="sess-prompts">0</strong> prompts <span class="dot">·</span>
-        <strong id="sess-ml">0.00</strong> mL <span class="dot">·</span>
-        <strong id="sess-drops">0</strong> drops
-      </div>
       <div class="footer-mid" id="sess-compare">≈ 0 teaspoons gulped</div>
       <button class="reset-btn" id="reset" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -194,7 +268,7 @@
         <a href="https://openai.com/index/how-much-water-and-electricity-does-ai-use/" target="_blank" rel="noopener"
           >study</a
         >
-        · not a real product
+        · models: models.dev · not a real product
       </div>
     </footer>
 

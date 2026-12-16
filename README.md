@@ -1,8 +1,20 @@
 # GULP
 
-A one-screen parody toy: type an AI prompt, watch the page estimate its water bill, and pour that water into the mouths of two cartoon CEOs.
+A parody chat toy: type an AI prompt, watch the model estimate its water bill, and watch cartoon CEOs drink it.
 
-Numbers come from OpenAI's July 2026 report, [How much water and electricity does AI use?](https://openai.com/index/how-much-water-and-electricity-does-ai-use/):
+## What it does
+
+- **No sidebar.** One chat thread. A top scoreboard shows the running water score, drops and prompts.
+- **One compact slip per prompt.** No full receipt in the chat.
+- **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
+- **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
+- **Model picker.** GPT-6.3 Astra is the default. GPT-6.1 Terra, GPT-6 Luna, Claude Fable/Opus/Sonnet, Gemini 4 Neon/Hydrogen are included. Effort can be `auto`, or each model's supported reasoning level.
+- **Model data** comes from a local snapshot of [models.dev](https://models.dev) (MIT). Prices are USD per 1M tokens.
+- **Task-size estimate.** A quick question, code task, research job or full website build get very different bills. Image and video requests add a rough media cost.
+
+## Numbers
+
+The base anchor is OpenAI's July 2026 median query from [the inference study](https://openai.com/index/how-much-water-and-electricity-does-ai-use/):
 
 | Measure (median query) | Amount |
 |---|---|
@@ -11,9 +23,11 @@ Numbers come from OpenAI's July 2026 report, [How much water and electricity doe
 | Water to generate the electricity (U.S.) | 0.91 mL |
 | CO₂e (U.S.) | 0.15 g |
 
-The prototype uses the median query as its base and scales it by the apparent size of the job (recipe question = 1×, code request = 2.3×, capped at 10×). One animated drop is 0.05 mL. These are estimates for a joke, not measurements.
+The toy treats about **1,210 active tokens** as one median query. Active tokens are uncached input + thinking + answer tokens. Input text is counted with `gpt-tokenizer` (`o200k_base`). Output and thinking tokens are predicted from task type and effort.
 
-This is a parody. Not affiliated with OpenAI, Anthropic, or the people caricatured.
+These are estimates for a joke, not measurements. The exact bill depends on the real model, site, grid and cooling system.
+
+This is a parody. Not affiliated with OpenAI, Anthropic, Google, or the people caricatured.
 
 ## Run
 
@@ -23,17 +37,16 @@ bun run dev
 ```
 
 ```sh
+bun run test
 bun run build
 bun run preview
-bun run test
 ```
 
 ## Files
 
-- `index.html` — page structure
+- `index.html` — shell, chat, scoreboard, session bill and glass
 - `src/style.css` — risograph / alt-comic look
-- `src/main.ts` — canvas drops, gulps, sound, receipt, past-prompt chips, session totals, water meter hooks
-- On mobile the bill waits until the pour finishes, then slides up as a sheet with an “ask another” button. Past prompts sit under the input as small chips.
-- `src/estimate.ts` — water / power / CO₂ estimate
-- `src/meter.ts` — inline SVG cooling water gauge with live needle and readout
-- `public/art/` — cartoon cutouts and cartoon campus backdrop (`campus.webp`)
+- `src/main.ts` — canvas drops, gulps, score, chat, finish bill, glass
+- `src/estimate.ts` — task-size and token → water/power/CO₂ estimate
+- `src/models.ts` — models.dev snapshot with efforts and prices
+- `public/art/` — characters and cartoon campus backdrop
