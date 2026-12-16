@@ -134,13 +134,24 @@
         </section>
 
         <section class="qa">
+          <h2><span class="q-tag">Q</span>Can I share my water bill?</h2>
+          <p>
+            Yes. Open the finish bill and press <strong>share on X</strong> or <strong>copy link</strong>.
+            Gulp makes a link like <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> and stores only
+            token totals and per-prompt token counts, never prompt text or code. Anyone who opens the link
+            sees the session replay on Gulp and its water bill. On a phone you can also use the native share
+            sheet.
+          </p>
+        </section>
+
+        <section class="qa">
           <h2><span class="q-tag">Q</span>Do you send or store my prompts?</h2>
           <p>
             No prompts are sent or stored. Gulp has one small backend on Cloudflare: the leaderboard and the
-            session simulation links. A leaderboard post sends only your X username, the session millilitres
-            and the prompt count. An agent upload sends only token totals and per-prompt token counts, never
-            prompt text or code. Toy prompts stay in the open browser tab and vanish when you clear the
-            session or reload. Your X username is kept in this browser's local storage so you do not retype
+            shareable session links. A leaderboard post sends only your X username, the session millilitres
+            and the prompt count. A share link, from an agent upload or from the bill's share buttons, stores
+            only token totals and per-prompt token counts, never prompt text or code. Toy prompts stay in the
+            open browser tab and vanish when you clear the session or reload. Your X username is kept in this browser's local storage so you do not retype
             it every visit. There are no analytics or cookies. Fonts and model data are bundled with the
             page. External links open only when you click them.
           </p>

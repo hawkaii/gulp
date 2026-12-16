@@ -38,7 +38,7 @@ const MAX_PROMPTS = 500;
 const RATE_LIMIT = 20;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const LIST_LIMIT = 50;
-const SIM_PROVIDERS = new Set(['claude-code', 'codex', 'opencode']);
+const SIM_PROVIDERS = new Set(['claude-code', 'codex', 'opencode', 'gulp']);
 const MAX_TOKENS = 2_000_000_000;
 const MAX_SIM_PROMPTS = 10_000;
 const MAX_EVENTS = 400;
@@ -116,7 +116,28 @@ function providerLabel(provider: string): string {
   if (provider === 'claude-code') return 'Claude Code';
   if (provider === 'codex') return 'Codex';
   if (provider === 'opencode') return 'OpenCode';
+  if (provider === 'gulp') return 'Gulp';
   return provider;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatMl(ml: number): string {
+  if (ml <= 0) return '0.00';
+  if (ml < 0.1) return ml.toFixed(3);
+  return ml.toFixed(2);
+}
+
+function formatGlasses(ml: number): string {
+  const glasses = ml / 250;
+  if (glasses < 0.1) return glasses.toFixed(3);
+  return glasses.toFixed(2);
 }
 
 function tokenInt(value: unknown): number | null {
@@ -377,6 +398,53 @@ async function rankOf(env: Env, row: ScoreRow): Promise<number> {
   return Number(better?.n ?? 0) + 1;
 }
 
+async function handleSimPage(request: Request, env: Env, url: URL): Promise<Response> {
+  const assetUrl = new URL('/', url);
+  const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { headers: request.headers }));
+  const match = url.pathname.match(/^\/s\/([a-z0-9]{6,16})\/?$/);
+  if (!match || !assetRes.ok) return assetRes;
+  const row = await env.DB.prepare(
+    `SELECT id, provider, model, prompts, fresh_input, cache_read, cache_write, output, thinking,
+            cache_factor, active_tokens, water_ml, wh, co2_g, events_json, created_at
+     FROM simulations WHERE id = ?1`,
+  )
+    .bind(match[1])
+    .first<SimulationRow>();
+  if (!row) return assetRes;
+
+  const html = await assetRes.text();
+  const ml = formatMl(row.water_ml);
+  const glasses = formatGlasses(row.water_ml);
+  const label = providerLabel(row.provider);
+  const title = `GULP — ${ml} mL · ${glasses} glasses`;
+  const description = `${label} session: Ram Altman and Dario Amodei drank ${ml} mL of water — ${glasses} × 250 mL glasses.`;
+  const escTitle = escapeHtml(title);
+  const escDesc = escapeHtml(description);
+  const escUrl = escapeHtml(url.toString());
+  const meta = [
+    `<meta name="description" content="${escDesc}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:title" content="${escTitle}" />`,
+    `<meta property="og:description" content="${escDesc}" />`,
+    `<meta property="og:url" content="${escUrl}" />`,
+    `<meta name="twitter:card" content="summary" />`,
+    `<meta name="twitter:title" content="${escTitle}" />`,
+    `<meta name="twitter:description" content="${escDesc}" />`,
+  ].join('\n    ');
+  let out = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escTitle}</title>`);
+  out = out.replace(/<meta\s+name="description"[\s\S]*?\/?>(?:\s*)/, '');
+  if (out.includes('</head>')) out = out.replace('</head>', `    ${meta}\n  </head>`);
+  else out = meta + out;
+
+  const headers = new Headers(assetRes.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.delete('etag');
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('cache-control', 'public, max-age=300');
+  return new Response(out, { status: 200, headers });
+}
+
 async function handleGet(request: Request, env: Env, url: URL): Promise<Response> {
   const { results } = await env.DB.prepare(
     'SELECT handle, display, ml, prompts, updated_at FROM scores ORDER BY ml DESC, updated_at ASC LIMIT ?1',
@@ -516,8 +584,7 @@ export default {
     }
 
     if (url.pathname.startsWith('/s/') && request.method === 'GET') {
-      const assetUrl = new URL('/', url);
-      return env.ASSETS.fetch(new Request(assetUrl.toString(), { headers: request.headers }));
+      return handleSimPage(request, env, url);
     }
 
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });

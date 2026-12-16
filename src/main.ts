@@ -21,7 +21,13 @@ import {
   tokensToEstimate,
   type Estimate,
 } from './estimate';
-import { parseSessionFile, type ParsedSession } from './session-parse';
+import { GRID_ML_PER_TOKEN, ONSITE_ML_PER_TOKEN } from './water';
+import {
+  condenseEvents,
+  parseSessionFile,
+  sumEvents,
+  type ParsedSession,
+} from './session-parse';
 import {
   DEFAULT_MODEL_ID,
   MODELS,
@@ -119,9 +125,16 @@ const billDropsEl = $<HTMLElement>('#bill-drops');
 const billPromptsEl = $<HTMLElement>('#bill-prompts');
 const billTokensEl = $<HTMLElement>('#bill-tokens');
 const billItemsEl = $<HTMLOListElement>('#bill-items');
-const glassLabel = $<HTMLElement>('#glass-label');
-const glassSub = $<HTMLElement>('#glass-sub');
-const glassWater = document.getElementById('glass-water-level');
+const glassCountEl = $<HTMLElement>('#glass-count');
+const glassUnitEl = $<HTMLElement>('#glass-unit');
+const glassSubEl = $<HTMLElement>('#glass-sub');
+const glassWallEl = $<HTMLElement>('#glass-wall');
+const billShareX = $<HTMLButtonElement>('#bill-share-x');
+const billCopyLink = $<HTMLButtonElement>('#bill-copy-link');
+const billShareNative = $<HTMLButtonElement>('#bill-share-native');
+const billShareMsg = $<HTMLElement>('#bill-share-msg');
+const billDetailsToggle = $<HTMLButtonElement>('#bill-details-toggle');
+const billDetails = $<HTMLElement>('#bill-details');
 const handleModal = $<HTMLElement>('#handle-modal');
 const handleForm = $<HTMLFormElement>('#handle-form');
 const handleInput = $<HTMLInputElement>('#handle-input');
@@ -1157,6 +1170,145 @@ leagueForm.addEventListener('submit', (event) => {
   void postScore();
 });
 
+type BillShare = { link: string; text: string };
+
+let billShare: BillShare | null = null;
+let billSharePromise: Promise<BillShare | null> | null = null;
+
+const ML_PER_ACTIVE_TOKEN = GRID_ML_PER_TOKEN + ONSITE_ML_PER_TOKEN;
+const MAX_GLASS_ICONS = 600;
+
+function invalidateBillShare() {
+  billShare = null;
+  billSharePromise = null;
+}
+
+function formatGlassesCount(glasses: number): string {
+  if (glasses > 0 && glasses < 0.1) return glasses.toFixed(3);
+  return glasses.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function setBillShareMsg(text: string, tone: 'ok' | 'err' | 'idle' = 'idle') {
+  billShareMsg.textContent = text;
+  billShareMsg.dataset.tone = tone;
+}
+
+function setBillShareBusy(busy: boolean) {
+  billShareX.disabled = busy;
+  billCopyLink.disabled = busy;
+  billShareNative.disabled = busy;
+}
+
+function billShareText(ml: number): string {
+  const glasses = formatGlassesCount(ml / 250);
+  const who = lastHandle ? `@${lastHandle}'s AI prompts` : 'My AI prompts';
+  return `${who} made Ram Altman and Dario Amodei gulp ${formatMl(ml)} mL of water — ${glasses} × 250 mL glasses.`;
+}
+
+function buildSharePayload() {
+  const rawEvents = sessionItems.map(({ estimate }) => {
+    const thinking = estimate.thinkingTokens;
+    const output = estimate.answerTokens;
+    const targetActive = Math.max(1, Math.round(estimate.waterMl / ML_PER_ACTIVE_TOKEN));
+    const freshInput = Math.max(0, targetActive - thinking - output);
+    return { freshInput, cacheRead: 0, cacheWrite: 0, output, thinking };
+  });
+  const events = condenseEvents(rawEvents, 400);
+  const totals = sumEvents(events);
+  const models = new Set(sessionItems.map((item) => item.estimate.model.name));
+  const model = models.size === 1 ? [...models][0] : models.size > 1 ? 'mixed models' : 'gulp';
+  return {
+    provider: 'gulp',
+    model,
+    prompts: sessionItems.length,
+    cacheFactor: CACHE_READ_FACTOR,
+    ...totals,
+    events,
+  };
+}
+
+async function ensureBillShare(): Promise<BillShare | null> {
+  if (replayMode && replayData) {
+    return {
+      link: `${window.location.origin}/s/${replayData.id}`,
+      text: billShareText(state.session.ml),
+    };
+  }
+  if (billShare) return billShare;
+  if (billSharePromise) return billSharePromise;
+
+  setBillShareMsg('making share link…');
+  setBillShareBusy(true);
+  billSharePromise = (async () => {
+    try {
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(buildSharePayload()),
+      });
+      if (!res.ok) {
+        let message = 'Could not make a share link.';
+        try {
+          const data = (await res.json()) as { error?: string };
+          if (data?.error) message = data.error;
+        } catch {
+          // keep generic message
+        }
+        setBillShareMsg(message, 'err');
+        return null;
+      }
+      const data = (await res.json()) as { id: string };
+      const link = `${window.location.origin}/s/${data.id}`;
+      billShare = { link, text: billShareText(state.session.ml) };
+      setBillShareMsg('share link ready.', 'ok');
+      return billShare;
+    } catch {
+      setBillShareMsg('Could not reach Gulp. Check your connection.', 'err');
+      return null;
+    } finally {
+      setBillShareBusy(false);
+    }
+  })();
+  const result = await billSharePromise;
+  billSharePromise = null;
+  return result;
+}
+
+function setBillDetails(open: boolean) {
+  billDetails.hidden = !open;
+  billDetailsToggle.setAttribute('aria-expanded', String(open));
+  billDetailsToggle.textContent = open ? 'hide full details' : 'show full details';
+}
+
+function renderGlassWall(ml: number) {
+  const glasses = ml / 250;
+  const full = Math.floor(glasses);
+  const frac = glasses - full;
+  const hasPartial = frac > 0.001;
+  const totalIcons = full + (hasPartial ? 1 : 0);
+  const shown = Math.min(totalIcons, MAX_GLASS_ICONS);
+  const path = 'M1.2 1 H10.8 L9.9 16 Q9.4 17 6 17 Q2.6 17 2.1 16 Z';
+  const parts: string[] = [];
+  for (let i = 0; i < shown; i += 1) {
+    const isPartial = hasPartial && i === totalIcons - 1;
+    const fillFrac = isPartial ? Math.max(0.09, frac) : 1;
+    const waterY = 17 - 16 * fillFrac;
+    const waterH = 16 * fillFrac + 1;
+    parts.push(
+      `<svg class="mini-glass${isPartial ? ' is-partial' : ''}" viewBox="0 0 12 18" aria-hidden="true"><rect class="mini-water" x="0" y="${waterY.toFixed(2)}" width="12" height="${waterH.toFixed(2)}" clip-path="url(#mini-glass-clip)"/><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
+    );
+  }
+  if (totalIcons > MAX_GLASS_ICONS) {
+    const extra = (totalIcons - MAX_GLASS_ICONS).toLocaleString('en-US');
+    parts.push(`<span class="glass-more">+${extra} more glasses</span>`);
+  }
+  glassWallEl.className = `glass-wall${totalIcons <= 20 ? ' is-few' : totalIcons <= 80 ? ' is-medium' : ''}`;
+  glassWallEl.innerHTML = parts.join('');
+}
+
 function openBill() {
   if (state.session.prompts === 0 || state.pouring) return;
 
@@ -1204,29 +1356,86 @@ function openBill() {
   const frac = glasses - full;
   const pct = frac * 100;
   const pctText = pct >= 10 ? String(Math.round(pct)) : pct.toFixed(1).replace(/\.0$/, '');
-  const glassCount =
-    glasses < 0.1 ? glasses.toFixed(3) : glasses.toFixed(2);
-  glassLabel.textContent = `${glassCount} × 250 mL glass`;
-  glassSub.textContent =
+  glassCountEl.textContent = formatGlassesCount(glasses);
+  glassUnitEl.textContent = glasses === 1 ? 'glass' : 'glasses';
+  const fullText = full.toLocaleString('en-US');
+  glassSubEl.textContent =
     full > 0
-      ? `${full} full glass${full === 1 ? '' : 'es'} + ${pctText}% of one`
+      ? frac > 0.001
+        ? `${fullText} full glass${full === 1 ? '' : 'es'} + ${pctText}% of one · 250 mL each`
+        : `${fullText} full glass${full === 1 ? '' : 'es'} · 250 mL each`
       : `${pctText}% of a 250 mL glass`;
+  renderGlassWall(state.session.ml);
 
-  if (glassWater) {
-    const visualFrac = full > 0 && frac === 0 ? 1 : frac;
-    const minFill = glasses > 0 ? 0.02 : 0;
-    const offset = (1 - clamp(Math.max(visualFrac, minFill), 0, 1)) * 172;
-    glassWater.style.transition = 'none';
-    glassWater.style.transform = 'translateY(180px)';
-    window.requestAnimationFrame(() => {
-      glassWater.style.transition = '';
-      glassWater.style.transform = `translateY(${offset}px)`;
-    });
-  }
+  setBillShareMsg('');
+  setBillShareBusy(false);
+  billShareNative.hidden = typeof (navigator as Navigator & { share?: unknown }).share !== 'function';
+  setBillDetails(false);
 
   billModal.hidden = false;
   billClose.focus();
 }
+
+billDetailsToggle.addEventListener('click', () => {
+  setBillDetails(Boolean(billDetails.hidden));
+});
+
+billCopyLink.addEventListener('click', async () => {
+  const share = await ensureBillShare();
+  if (!share) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(share.link);
+    copied = true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = share.link;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    area.remove();
+  }
+  if (copied) {
+    setBillShareMsg('Link copied to clipboard.', 'ok');
+  } else {
+    setBillShareMsg(`Copy this link: ${share.link}`, 'ok');
+  }
+});
+
+billShareNative.addEventListener('click', async () => {
+  const share = await ensureBillShare();
+  if (!share) return;
+  const nav = navigator as Navigator & {
+    share?: (data: { title?: string; text?: string; url?: string }) => Promise<void>;
+  };
+  if (typeof nav.share !== 'function') return;
+  try {
+    await nav.share({ title: 'GULP water bill', text: share.text, url: share.link });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return;
+    setBillShareMsg('Could not open the share sheet.', 'err');
+  }
+});
+
+billShareX.addEventListener('click', async () => {
+  const popup = window.open('', '_blank');
+  if (popup) popup.opener = null;
+  const share = await ensureBillShare();
+  if (!share) {
+    popup?.close();
+    return;
+  }
+  const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(share.text)}&url=${encodeURIComponent(share.link)}`;
+  if (popup) popup.location.href = intent;
+  else window.open(intent, '_blank', 'noopener,noreferrer');
+});
 
 billClose.addEventListener('click', closeBill);
 keepGoingBtn.addEventListener('click', closeBill);
@@ -1262,6 +1471,7 @@ function submitPrompt(raw: string) {
   const model = getModel(state.modelId);
   const estimate = estimatePrompt(text, model, state.effort);
   billNo += 1;
+  invalidateBillShare();
 
   input.value = '';
   input.placeholder = 'Message Gulp…';
@@ -1300,6 +1510,7 @@ function resetSession() {
   pendingFly = 0;
   billNo = 0;
   sessionItems.length = 0;
+  invalidateBillShare();
   state.pouring = false;
   state.session = { prompts: 0, ml: 0, drops: 0, wh: 0, co2: 0, onsite: 0, tokens: 0 };
 
@@ -1471,6 +1682,7 @@ function injectNextReplayEvent() {
   addUserMessage(`prompt #${number} · ${replayData.providerLabel}`, billNo);
   const slip = addSlipMessage(est, billNo);
   sessionItems.push({ id: billNo, prompt: est.prompt, estimate: est });
+  invalidateBillShare();
   startPour(est, slip);
   window.requestAnimationFrame(() => scrollToBottom(prefersReducedMotion() ? 'auto' : 'smooth'));
   input.blur();

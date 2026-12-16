@@ -274,66 +274,78 @@
         <div class="session-total"><span class="est-mark">≈</span><strong id="bill-total">0.00</strong><span class="bill-unit">mL</span></div>
         <p class="session-compare" id="bill-compare">no prompts yet.</p>
 
-        <div class="session-body">
-          <div class="session-left">
-            <dl class="session-grid">
-              <div><dt>electricity</dt><dd id="bill-wh">— Wh</dd></div>
-              <div><dt>CO₂</dt><dd id="bill-co2">— g</dd></div>
-              <div><dt>on-site water</dt><dd id="bill-onsite">— mL</dd></div>
-              <div><dt>drops</dt><dd id="bill-drops">—</dd></div>
-              <div><dt>prompts</dt><dd id="bill-prompts">—</dd></div>
-              <div><dt>active tokens</dt><dd id="bill-tokens">—</dd></div>
-            </dl>
-            <ol class="bill-items" id="bill-items"></ol>
-          </div>
+        <svg class="glass-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="mini-glass-clip">
+              <path d="M1.2 1 H10.8 L9.9 16 Q9.4 17 6 17 Q2.6 17 2.1 16 Z" />
+            </clipPath>
+          </defs>
+        </svg>
 
-          <div class="glass-block" aria-label="Water used compared with a 250 millilitre glass">
-            <svg class="glass" viewBox="0 0 150 210" aria-hidden="true">
-              <defs>
-                <clipPath id="glass-clip">
-                  <path d="M24 22 H126 L115 182 Q108 194 75 194 Q42 194 35 182 Z" />
-                </clipPath>
-              </defs>
-              <g clip-path="url(#glass-clip)">
-                <g id="glass-water-level">
-                  <rect x="10" y="16" width="130" height="190" fill="#2f7fa8" />
-                  <path d="M10 20 q20 -5 40 0 t40 0 t40 0" fill="none" stroke="#151515" stroke-width="2.5" />
-                  <ellipse cx="51" cy="74" rx="4" ry="9" fill="#7fc4e2" opacity="0.5" />
-                  <circle cx="95" cy="126" r="2.5" fill="#7fc4e2" opacity="0.55" />
-                </g>
-              </g>
-              <path d="M24 22 H126 L115 182 Q108 194 75 194 Q42 194 35 182 Z" fill="none" stroke="#151515" stroke-width="4.5" />
-              <path d="M24 22 H126" stroke="#151515" stroke-width="5" stroke-linecap="round" />
-              <ellipse cx="75" cy="22" rx="51" ry="6" fill="none" stroke="#151515" stroke-width="3" />
-              <path d="M31 64 H120 M33 116 H118" stroke="#151515" stroke-width="2" opacity="0.22" />
-            </svg>
-            <p class="glass-label" id="glass-label">0.00 × 250 mL glass</p>
-            <p class="glass-sub" id="glass-sub">0 full glasses</p>
+        <div class="glass-block" aria-label="Water used in 250 millilitre glasses">
+          <div class="glass-count-row">
+            <strong class="glass-count" id="glass-count">0.00</strong>
+            <span class="glass-unit" id="glass-unit">glasses</span>
           </div>
+          <p class="glass-sub" id="glass-sub">of 250 mL each</p>
+          <div class="glass-wall" id="glass-wall" aria-hidden="true"></div>
         </div>
 
-        <div class="session-league">
-          <div class="league-head">
-            <span class="league-title">wall of thirst</span>
-            <span class="league-goal">top 10 get a shout-out</span>
+        <div class="bill-share">
+          <button class="share-x-btn" id="bill-share-x" type="button">share on X</button>
+          <button class="ghost-btn" id="bill-copy-link" type="button">copy link</button>
+          <button class="ghost-btn" id="bill-share-native" type="button" hidden>share…</button>
+        </div>
+        <p class="bill-share-msg" id="bill-share-msg" role="status" aria-live="polite"></p>
+
+        <button
+          class="details-toggle"
+          id="bill-details-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="bill-details"
+        >
+          show full details
+        </button>
+
+        <div class="bill-details" id="bill-details" hidden>
+          <div class="session-body">
+            <div class="session-left">
+              <dl class="session-grid">
+                <div><dt>electricity</dt><dd id="bill-wh">— Wh</dd></div>
+                <div><dt>CO₂</dt><dd id="bill-co2">— g</dd></div>
+                <div><dt>on-site water</dt><dd id="bill-onsite">— mL</dd></div>
+                <div><dt>drops</dt><dd id="bill-drops">—</dd></div>
+                <div><dt>prompts</dt><dd id="bill-prompts">—</dd></div>
+                <div><dt>active tokens</dt><dd id="bill-tokens">—</dd></div>
+              </dl>
+              <ol class="bill-items" id="bill-items"></ol>
+            </div>
           </div>
-          <form class="league-form" id="league-form" autocomplete="off" novalidate>
-            <label class="sr-only" for="league-handle">Your X username</label>
-            <span class="league-at" aria-hidden="true">@</span>
-            <input
-              id="league-handle"
-              name="handle"
-              type="text"
-              maxlength="15"
-              placeholder="yourhandle"
-              spellcheck="false"
-              autocapitalize="off"
-              autocorrect="off"
-            />
-            <button class="league-submit" id="league-submit" type="submit">post score</button>
-          </form>
-          <p class="league-msg" id="league-msg" role="status" aria-live="polite"></p>
-          <a class="league-link" href="/leaderboard/">see the leaderboard →</a>
+
+          <div class="session-league">
+            <div class="league-head">
+              <span class="league-title">wall of thirst</span>
+              <span class="league-goal">top 10 get a shout-out</span>
+            </div>
+            <form class="league-form" id="league-form" autocomplete="off" novalidate>
+              <label class="sr-only" for="league-handle">Your X username</label>
+              <span class="league-at" aria-hidden="true">@</span>
+              <input
+                id="league-handle"
+                name="handle"
+                type="text"
+                maxlength="15"
+                placeholder="yourhandle"
+                spellcheck="false"
+                autocapitalize="off"
+                autocorrect="off"
+              />
+              <button class="league-submit" id="league-submit" type="submit">post score</button>
+            </form>
+            <p class="league-msg" id="league-msg" role="status" aria-live="polite"></p>
+            <a class="league-link" href="/leaderboard/">see the leaderboard →</a>
+          </div>
         </div>
 
         <div class="session-actions">
