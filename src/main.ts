@@ -170,10 +170,10 @@ function updateBelly() {
 }
 
 function bellyCenter(who: Who): Point {
-  const el = document.querySelector<HTMLElement>(`#${who} .belly-bulge`);
+  const el = document.querySelector<HTMLElement>(`#${who} .critter-art`);
   if (!el) return getMouthPoint(who);
   const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  return { x: r.left + r.width / 2, y: r.top + r.height * 0.62 };
 }
 
 function showBoing(x: number, y: number, word: string) {
@@ -193,15 +193,6 @@ function blastBurst(who: Who) {
   }
   showBoing(x, y - 28, 'BLAST OFF!');
   playBoing('blast');
-}
-
-function bellyKick(who: Who) {
-  const belly = document.querySelector<HTMLElement>(`#${who} .belly-bulge`);
-  if (!belly) return;
-  belly.classList.remove('kick');
-  void belly.offsetWidth;
-  belly.classList.add('kick');
-  window.setTimeout(() => belly.classList.remove('kick'), 320);
 }
 
 function launchBellyFlight() {
@@ -528,7 +519,6 @@ function landDrop(d: Drop) {
   triggerGulp(d.who);
   bellyMl += d.value;
   updateBelly();
-  bellyKick(d.who);
   if (landed >= totalDrops) finishRun(d.run);
 }
 

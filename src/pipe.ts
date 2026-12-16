@@ -27,11 +27,12 @@ export function nozzleFor(who: PipeWho): Point {
   const a = art.getBoundingClientRect();
   const mouth = mouthCenter(who);
   const spout = document.querySelector<HTMLElement>('#spout');
-  const spoutY = spout ? spout.getBoundingClientRect().bottom : 160;
+  const spoutBottom = spout ? spout.getBoundingClientRect().bottom : 160;
 
-  const aboveHair = a.top + a.height * 0.16;
-  const y = a.top > spoutY + 120 ? aboveHair : mouth.y - 14;
-  return { x: mouth.x, y };
+  const hairTop = a.top + a.height * (who === 'dario' ? 0.045 : 0.1);
+  const aboveHair = hairTop - Math.max(22, a.height * 0.05);
+  if (aboveHair > spoutBottom + 90) return { x: mouth.x, y: aboveHair };
+  return { x: mouth.x, y: Math.max(spoutBottom + 46, mouth.y - 16) };
 }
 
 /** Catmull-Rom through the points, written as cubic beziers. */
