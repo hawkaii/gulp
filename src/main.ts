@@ -911,8 +911,30 @@ function closeBill() {
 /* ---------- leaderboard ---------- */
 
 const HANDLE_RE = /^[A-Za-z0-9_]{2,15}$/;
+const HANDLE_STORE_KEY = 'gulp.handle';
 let lastHandle = '';
 let askedHandle = false;
+
+function loadStoredHandle(): string {
+  try {
+    const raw = window.localStorage.getItem(HANDLE_STORE_KEY) ?? '';
+    const clean = raw.trim().replace(/^@+/, '');
+    return HANDLE_RE.test(clean) ? clean : '';
+  } catch {
+    return '';
+  }
+}
+
+function storeHandle(handle: string) {
+  try {
+    window.localStorage.setItem(HANDLE_STORE_KEY, handle);
+  } catch {
+    // private mode or storage blocked: keep it in memory only
+  }
+}
+
+lastHandle = loadStoredHandle();
+if (lastHandle) leagueHandle.value = lastHandle;
 
 function openHandleModal() {
   handleError.textContent = '';
@@ -935,6 +957,7 @@ function saveHandleFromModal() {
   }
   lastHandle = handle;
   leagueHandle.value = handle;
+  storeHandle(handle);
   closeHandleModal();
 }
 
@@ -985,6 +1008,7 @@ async function postScore() {
     }
     lastHandle = handle;
     leagueHandle.value = handle;
+    storeHandle(handle);
     setLeagueMsg(
       data.top10
         ? `#${data.rank} on the wall. Top 10 shout-out!`
@@ -1123,7 +1147,7 @@ function submitPrompt(raw: string) {
   startPour(estimate, slip);
   window.requestAnimationFrame(() => scrollToBottom('smooth'));
 
-  if (!askedHandle) {
+  if (!askedHandle && !lastHandle) {
     askedHandle = true;
     openHandleModal();
   }
