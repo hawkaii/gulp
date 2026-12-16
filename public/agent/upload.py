@@ -287,6 +287,32 @@ def newest(paths):
     return max(paths, key=lambda p: os.path.getmtime(p))
 
 
+def runtime_provider() -> str | None:
+    env = os.environ
+    if env.get("OPENCODE") or env.get("OPENCODE_SESSION_ID"):
+        return "opencode"
+    if env.get("CLAUDECODE") or any(k.startswith("CLAUDE_CODE") for k in env):
+        return "claude-code"
+    pid = os.getpid()
+    for _ in range(10):
+        try:
+            stat = open(f"/proc/{pid}/stat").read().split()
+            ppid = int(stat[3])
+            cmd = open(f"/proc/{pid}/cmdline", "rb").read().replace(b"\0", b" ").decode("utf-8", "ignore").lower()
+        except Exception:
+            break
+        if "opencode" in cmd:
+            return "opencode"
+        if "claude" in cmd:
+            return "claude-code"
+        if "codex" in cmd:
+            return "codex"
+        if ppid <= 1:
+            break
+        pid = ppid
+    return None
+
+
 def discover_path(provider: str, explicit_path: str | None):
     if explicit_path:
         return explicit_path
@@ -443,12 +469,20 @@ def main() -> int:
         path = args.path
         text = None
 
-        # OpenCode: prefer the CLI export when we have no explicit path and no --provider forced elsewhere
-        if provider == "opencode" and not path:
-            text = opencode_export_from_cli(args.session)
+        if provider == "auto" and not path:
+            detected_runtime = runtime_provider()
+            if detected_runtime:
+                provider = detected_runtime
         elif provider == "auto" and args.session:
-            text = opencode_export_from_cli(args.session)
             provider = "opencode"
+
+        opencode_session = args.session
+        if provider == "opencode" and not opencode_session and os.environ.get("OPENCODE_SESSION_ID"):
+            opencode_session = os.environ.get("OPENCODE_SESSION_ID")
+
+        # OpenCode: prefer the CLI export when we have no explicit path
+        if provider == "opencode" and not path:
+            text = opencode_export_from_cli(opencode_session)
 
         if text is None:
             if path:
@@ -465,7 +499,7 @@ def main() -> int:
                 for candidate in ("claude-code", "codex", "opencode"):
                     try:
                         if candidate == "opencode":
-                            text = opencode_export_from_cli(args.session)
+                            text = opencode_export_from_cli(args.session or os.environ.get("OPENCODE_SESSION_ID"))
                         else:
                             found = discover_path(candidate, None)
                             with open(found, "r", encoding="utf-8") as fh:
@@ -483,7 +517,7 @@ def main() -> int:
                     if found and os.path.isdir(found):
                         text = parse_opencode_storage(found)
                     else:
-                        text = opencode_export_from_cli(args.session)
+                        text = opencode_export_from_cli(opencode_session)
                 else:
                     found = discover_path(provider, None)
                     with open(found, "r", encoding="utf-8") as fh:
@@ -543,6 +577,12 @@ def main() -> int:
             return 1
 
         link = result.get("url") or ""
+        endpoint = args.endpoint.rstrip("/")
+        if link and endpoint != DEFAULT_ENDPOINT:
+            if "/s/" in link:
+                link = endpoint + link[link.index("/s/"):]
+            elif result.get("id"):
+                link = f"{endpoint}/s/{result['id']}"
         totals_result = result.get("totals") or {}
         print(f"link: {link}", file=sys.stderr)
         print(

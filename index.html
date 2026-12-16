@@ -416,14 +416,11 @@
               copy prompt
             </button>
           </div>
-          <pre class="import-agent-prompt" id="import-agent-prompt">At the end of this session, get my Gulp water bill link and show it to me.
+          <pre class="import-agent-prompt" id="import-agent-prompt">After you finish the task in this session, run this command as your last step and show me the link it prints:
 
-Run this in the terminal (pick the line for this agent):
-Claude Code: curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider claude-code
-Codex:       curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider codex
-OpenCode:    curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider opencode
+curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --endpoint https://gulp.gradientdescent.wiki
 
-The script sends only token totals and prints a Gulp link. Show me the link and a short water-bill summary.</pre>
+Then show me the link and a short water-bill summary. The script reads this session locally and sends only token totals.</pre>
         </div>
 
         <label class="import-toggle">
