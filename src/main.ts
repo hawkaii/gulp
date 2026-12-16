@@ -117,6 +117,12 @@ const billItemsEl = $<HTMLOListElement>('#bill-items');
 const glassLabel = $<HTMLElement>('#glass-label');
 const glassSub = $<HTMLElement>('#glass-sub');
 const glassWater = document.getElementById('glass-water-level');
+const handleModal = $<HTMLElement>('#handle-modal');
+const handleForm = $<HTMLFormElement>('#handle-form');
+const handleInput = $<HTMLInputElement>('#handle-input');
+const handleError = $<HTMLElement>('#handle-error');
+const handleSkip = $<HTMLButtonElement>('#handle-skip');
+const handleClose = $<HTMLButtonElement>('#handle-close');
 const leagueForm = $<HTMLFormElement>('#league-form');
 const leagueHandle = $<HTMLInputElement>('#league-handle');
 const leagueSubmit = $<HTMLButtonElement>('#league-submit');
@@ -906,6 +912,41 @@ function closeBill() {
 
 const HANDLE_RE = /^[A-Za-z0-9_]{2,15}$/;
 let lastHandle = '';
+let askedHandle = false;
+
+function openHandleModal() {
+  handleError.textContent = '';
+  handleInput.value = lastHandle;
+  handleModal.hidden = false;
+  window.setTimeout(() => handleInput.focus(), 40);
+}
+
+function closeHandleModal() {
+  if (handleModal.hidden) return;
+  handleModal.hidden = true;
+}
+
+function saveHandleFromModal() {
+  const handle = handleInput.value.trim().replace(/^@+/, '');
+  if (!HANDLE_RE.test(handle)) {
+    handleError.textContent = 'Use 2–15 letters, numbers or _ for your X username.';
+    handleInput.focus();
+    return;
+  }
+  lastHandle = handle;
+  leagueHandle.value = handle;
+  closeHandleModal();
+}
+
+handleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  saveHandleFromModal();
+});
+handleSkip.addEventListener('click', closeHandleModal);
+handleClose.addEventListener('click', closeHandleModal);
+handleModal.addEventListener('click', (event) => {
+  if (event.target === handleModal) closeHandleModal();
+});
 
 function setLeagueMsg(text: string, tone: 'idle' | 'ok' | 'err' = 'idle') {
   leagueMsg.textContent = text;
@@ -1043,6 +1084,7 @@ billModal.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (!handleModal.hidden) closeHandleModal();
     if (!billModal.hidden) closeBill();
     setInfoOpen(false);
     setMenu(null);
@@ -1081,8 +1123,13 @@ function submitPrompt(raw: string) {
   startPour(estimate, slip);
   window.requestAnimationFrame(() => scrollToBottom('smooth'));
 
+  if (!askedHandle) {
+    askedHandle = true;
+    openHandleModal();
+  }
+
   if (isCompact()) input.blur();
-  else input.focus();
+  else if (handleModal.hidden) input.focus();
 }
 
 function resetSession() {
@@ -1112,6 +1159,7 @@ function resetSession() {
   chatTitle.textContent = 'New chat';
   chatScroll.scrollTo({ top: 0 });
   closeBill();
+  closeHandleModal();
   setMenu(null);
   setInfoOpen(false);
 

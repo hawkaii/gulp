@@ -308,6 +308,35 @@
       </section>
     </div>
 
+    <div class="modal-scrim" id="handle-modal" hidden>
+      <section class="handle-card" role="dialog" aria-modal="true" aria-labelledby="handle-title">
+        <button class="modal-close" id="handle-close" type="button" aria-label="Skip username">×</button>
+        <p class="handle-kicker">wall of thirst</p>
+        <h2 id="handle-title">Who is drinking?</h2>
+        <p class="handle-copy">
+          Add your X username so your session score can go on the leaderboard. Top 10 get a shout-out. You
+          can skip this.
+        </p>
+        <form class="handle-form" id="handle-form" autocomplete="off" novalidate>
+          <label class="sr-only" for="handle-input">Your X username</label>
+          <span class="handle-at" aria-hidden="true">@</span>
+          <input
+            id="handle-input"
+            name="handle"
+            type="text"
+            maxlength="15"
+            placeholder="yourhandle"
+            spellcheck="false"
+            autocapitalize="off"
+            autocorrect="off"
+          />
+          <button class="reset-btn handle-save" type="submit">save</button>
+        </form>
+        <p class="handle-error" id="handle-error" role="alert"></p>
+        <button class="handle-skip-link" id="handle-skip" type="button">skip for now</button>
+      </section>
+    </div>
+
     <footer class="footer">
       <a class="footer-credit" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
         <img class="footer-mark" src="/brand/gd-mark.png" alt="" width="18" height="16" />

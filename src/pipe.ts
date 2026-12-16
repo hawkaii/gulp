@@ -33,10 +33,13 @@ export function nozzleFor(who: PipeWho): Point {
   const spout = document.querySelector<HTMLElement>('#spout');
   const spoutBottom = spout ? spout.getBoundingClientRect().bottom : 160;
 
-  const hairTop = a.top + a.height * (who === 'dario' ? 0.045 : 0.1);
-  const aboveHair = hairTop - Math.max(22, a.height * 0.05);
-  if (aboveHair > spoutBottom + 90) return { x: mouth.x, y: aboveHair };
-  return { x: mouth.x, y: Math.max(spoutBottom + 46, mouth.y - 16) };
+  const hairTop = a.top + a.height * (who === 'dario' ? 0.05 : 0.105);
+  const pad = Math.max(14, Math.min(30, a.height * 0.04));
+  const keepAbove = hairTop - 6;
+  const tapFloor = spoutBottom + Math.max(10, window.innerHeight * 0.015);
+  const ideal = Math.min(hairTop - pad, mouth.y - 30);
+  const y = Math.max(tapFloor, Math.min(ideal, keepAbove));
+  return { x: mouth.x, y: Math.max(spoutBottom + 6, Math.min(y, keepAbove)) };
 }
 
 /** Catmull-Rom through the points, written as cubic beziers. */
@@ -58,30 +61,39 @@ export function smoothPath(points: Point[]): string {
   return d;
 }
 
-function pipeRoute(from: Point, nozzle: Point, dir: number): Point[] {
-  const span = nozzle.y - from.y;
+function routeBody(from: Point, nozzle: Point, dir: number): Point[] {
+  const span = Math.max(18, nozzle.y - from.y);
+  const run = nozzle.x - from.x;
+  const d = Math.abs(run) > 1 ? Math.sign(run) : dir;
+  const absRun = Math.abs(run);
+  const drop = Math.min(48, Math.max(18, span * 0.42));
+  const elbowY = nozzle.y - drop;
+  const elbowX = nozzle.x - d * Math.min(72, Math.max(18, absRun * 0.3));
 
-  if (span < 120) {
+  if (absRun < 70) {
     return [
       from,
-      { x: from.x + dir * 80, y: from.y + 8 },
-      { x: nozzle.x - dir * 55, y: nozzle.y - 24 },
-      { x: nozzle.x, y: nozzle.y - 10 },
-      nozzle,
+      { x: from.x + d * Math.max(6, absRun * 0.3), y: from.y + span * 0.45 },
+      { x: elbowX, y: elbowY },
     ];
   }
 
-  // leave the tap, sweep out sideways, then elbow down over the head
-  const run = nozzle.x - from.x;
-  const elbow = nozzle.y - Math.min(52, span * 0.34);
   return [
     from,
-    { x: from.x + dir * 74, y: from.y + span * 0.12 },
-    { x: from.x + run * 0.52, y: from.y + span * 0.48 },
-    { x: nozzle.x - dir * 78, y: elbow + 12 },
-    { x: nozzle.x, y: elbow },
-    nozzle,
+    { x: from.x + d * Math.min(64, Math.max(24, absRun * 0.14)), y: from.y + span * 0.16 },
+    { x: from.x + run * 0.5, y: from.y + span * 0.56 },
+    { x: elbowX, y: elbowY },
   ];
+}
+
+/** Full pipe path: a smooth sweep from the tap, then a rounded elbow that ends vertical. */
+export function pipePath(route: Point[], nozzle: Point): string {
+  const base = smoothPath(route);
+  if (!base) return '';
+  const p = route[route.length - 1];
+  const sy = p.y + Math.min(8, Math.max(2, (nozzle.y - p.y) * 0.16));
+  const c1x = p.x + (nozzle.x - p.x) * 0.35;
+  return `${base} C ${c1x.toFixed(1)} ${sy.toFixed(1)} ${nozzle.x.toFixed(1)} ${sy.toFixed(1)} ${nozzle.x.toFixed(1)} ${nozzle.y.toFixed(1)}`;
 }
 
 function ringAt(point: Point, prev: Point, next: Point): SVGGElement {
@@ -143,7 +155,7 @@ function tapFitting(point: Point): SVGGElement {
 }
 
 function buildPipe(svg: SVGSVGElement, from: Point, nozzle: Point, dir: number): void {
-  const d = smoothPath(pipeRoute(from, nozzle, dir));
+  const d = pipePath(routeBody(from, nozzle, dir), nozzle);
   const g = el('g', { class: 'pipe' });
 
   g.append(
@@ -168,9 +180,8 @@ function buildPipe(svg: SVGSVGElement, from: Point, nozzle: Point, dir: number):
   }
 
   const end = probe.getPointAtLength(total);
-  const before = probe.getPointAtLength(Math.max(0, total - 10));
-  const angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI;
-  g.append(nozzleFitting(end, angle));
+  // path always ends with a vertical drop, so the nozzle points straight down
+  g.append(nozzleFitting(end, 90));
   probe.remove();
 
   svg.append(g);
