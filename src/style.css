@@ -534,7 +534,6 @@ a:focus-visible {
   z-index: 21;
   pointer-events: none;
   overflow: visible;
-  --pipe-w: 22px;
   opacity: 0;
   transition: opacity 0.35s ease;
 }
@@ -545,65 +544,104 @@ body.has-chat .pipes {
 
 .pipe-shadow {
   fill: none;
-  stroke: rgba(21, 21, 21, 0.16);
-  stroke-width: calc(var(--pipe-w) + 1px);
+  stroke: rgba(8, 28, 38, 0.2);
+  stroke-width: 24;
   stroke-linecap: round;
-  transform: translate(3px, 6px);
+  transform: translate(4px, 7px);
 }
 
 .pipe-case {
   fill: none;
   stroke: var(--ink);
-  stroke-width: var(--pipe-w);
+  stroke-width: 22;
   stroke-linecap: round;
 }
 
 .pipe-body {
   fill: none;
-  stroke: #e7eef2;
-  stroke-width: calc(var(--pipe-w) - 5px);
+  stroke: #d5e0e6;
+  stroke-width: 17;
   stroke-linecap: round;
+}
+
+.pipe-shade {
+  fill: none;
+  stroke: #8fa4b1;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  opacity: 0.75;
+  transform: translate(1.5px, 5.5px);
+}
+
+.pipe-glint {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  opacity: 0.95;
+  transform: translate(-1.5px, -5.5px);
 }
 
 .pipe-water {
   fill: none;
-  stroke: #57a7c9;
-  stroke-width: calc(var(--pipe-w) * 0.33);
+  stroke: #3d8fb7;
+  stroke-width: 5.5;
   stroke-linecap: round;
-  stroke-dasharray: 9 27;
+  stroke-dasharray: 8 26;
   opacity: 0;
   transition: opacity 0.25s ease;
 }
 
 .pipes.pouring .pipe-water {
-  opacity: 1;
+  opacity: 0.9;
   animation: pipeFlow 0.62s linear infinite;
 }
 
-.pipe-glint {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.85);
-  stroke-width: 3.4;
-  stroke-linecap: round;
-  transform: translate(-3px, -4px);
-}
-
-.pipe-flange {
-  fill: #f0f5f7;
+.pipe-ring-ink {
   stroke: var(--ink);
-  stroke-width: 2.5;
+  stroke-width: 8;
+  stroke-linecap: round;
 }
 
-.pipe-bore {
-  fill: #2f7fa8;
+.pipe-ring {
+  stroke: #e7b64e;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+
+.pipe-brass {
+  fill: #e7b64e;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+
+.pipe-brass-dark {
+  fill: #b8862e;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+
+.pipe-brass-glint {
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.pipe-bolt {
+  fill: #8f6a22;
   stroke: var(--ink);
   stroke-width: 1.6;
 }
 
-@media (max-width: 899px), (max-height: 620px) {
-  .pipes {
-    display: none;
-  }
+.pipe-mouth {
+  fill: #2c3d47;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+
+.pipe-mouth-inner {
+  fill: #14222b;
 }
 
 @keyframes pipeFlow {
