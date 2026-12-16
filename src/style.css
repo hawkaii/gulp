@@ -172,6 +172,16 @@ a:focus-visible {
   pointer-events: none;
 }
 
+/* ---------- shared logos ---------- */
+
+.logo-svg {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.14em;
+}
+
 /* ---------- header + scoreboard ---------- */
 
 .app-header {
@@ -1054,6 +1064,9 @@ h1 {
 }
 
 .slip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 6px;
   border: 1.5px solid var(--ink);
   border-radius: 999px;
@@ -1064,6 +1077,11 @@ h1 {
   text-transform: uppercase;
   line-height: 1.35;
   white-space: nowrap;
+}
+
+.slip-tag .logo-svg {
+  width: 10px;
+  height: 10px;
 }
 
 .slip-tag.addon {
@@ -1953,8 +1971,16 @@ figcaption {
   font-size: 12px;
 }
 
+.bill-item-meta .logo-svg {
+  width: 10px;
+  height: 10px;
+}
+
 .bill-item-meta {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: rgba(21, 21, 21, 0.6);
   font-size: 7.5px;
   white-space: nowrap;
@@ -2910,8 +2936,21 @@ body.is-replay .import-banner {
   min-width: 0;
 }
 
+.replay-badge .logo-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.replay-text .logo-svg {
+  width: 12px;
+  height: 12px;
+}
+
 .replay-badge {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 1px 8px 2px;
   border: 1.5px solid var(--ink);
   border-radius: 999px;
@@ -2925,6 +2964,9 @@ body.is-replay .import-banner {
 
 .replay-text {
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2932,6 +2974,13 @@ body.is-replay .import-banner {
   font-weight: 700;
   letter-spacing: 0.03em;
   color: rgba(21, 21, 21, 0.75);
+}
+
+.replay-text > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .replay-controls {
@@ -3128,6 +3177,50 @@ body.is-replay .import-banner {
   user-select: all;
 }
 
+.import-session-meta .logo-svg {
+  width: 11px;
+  height: 11px;
+}
+
+.import-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.import-provider-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.import-provider-pill[data-provider='claude-code'] {
+  background: #ffe8dd;
+}
+
+.import-provider-pill[data-provider='codex'] {
+  background: #d7e9f3;
+}
+
+.import-provider-pill[data-provider='opencode'] {
+  background: #ffe1d2;
+}
+
+.import-provider-pill .logo-svg {
+  width: 12px;
+  height: 12px;
+}
+
 .import-toggle {
   margin-top: 9px;
   display: flex;
@@ -3232,6 +3325,9 @@ body.is-replay .import-banner {
 
 .import-badge {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 1px 7px 2px;
   border: 1.5px solid var(--ink);
   border-radius: 999px;
@@ -3241,6 +3337,11 @@ body.is-replay .import-banner {
   letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.import-badge .logo-svg {
+  width: 11px;
+  height: 11px;
 }
 
 .import-badge[data-provider='codex'] {
@@ -3276,6 +3377,9 @@ body.is-replay .import-banner {
 }
 
 .import-session-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin: 7px 0 8px;
   font-size: 7.5px;
   color: rgba(21, 21, 21, 0.68);
@@ -4081,7 +4185,12 @@ body.is-replay .import-banner {
     border-width: 1px;
   }
 
-  .slip-tag.addon {
+  .slip-tag .logo-svg {
+  width: 10px;
+  height: 10px;
+}
+
+.slip-tag.addon {
     display: none;
   }
 

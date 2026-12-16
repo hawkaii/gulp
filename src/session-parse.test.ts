@@ -391,6 +391,34 @@ describe('per-prompt prompts', () => {
   });
 });
 
+describe('model selection', () => {
+  it('picks the most-used model when the session switches', () => {
+    const messages = [
+      { id: 'u1', type: 'user', text: 'first' },
+      {
+        id: 'a1',
+        type: 'assistant',
+        model: { id: 'free-model', providerID: 'opencode' },
+        tokens: { input: 10, output: 2, reasoning: 0, cache: { read: 0, write: 0 } },
+      },
+      ...Array.from({ length: 3 }, (_, i) => [
+        { id: `u${i + 2}`, type: 'user', text: `next ${i}` },
+        {
+          id: `a${i + 2}`,
+          type: 'assistant',
+          model: { id: 'main-model', providerID: 'opencode-go' },
+          tokens: { input: 10, output: 2, reasoning: 0, cache: { read: 0, write: 0 } },
+        },
+      ]).flat(),
+    ];
+    const parsed = parseSessionFile(
+      'session.json',
+      JSON.stringify({ info: { id: 'ses_switch' }, messages }),
+    );
+    expect(parsed.model).toBe('opencode-go/main-model');
+  });
+});
+
 describe('per-prompt events', () => {
   it('events sum to the session totals for every provider', () => {
     for (const [name, text] of [

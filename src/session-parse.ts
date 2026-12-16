@@ -71,6 +71,18 @@ function extractPromptText(value: unknown): string {
   return '';
 }
 
+function pickModel(counts: Map<string, number>, lastModel: string): string {
+  let best = '';
+  let bestCount = 0;
+  for (const [name, count] of counts) {
+    if (count > bestCount) {
+      best = name;
+      bestCount = count;
+    }
+  }
+  return best || lastModel;
+}
+
 function cleanPrompt(text: string): string {
   const cleaned = text.replace(/\r/g, '').trim();
   return cleaned.length > MAX_PROMPT_CHARS ? `${cleaned.slice(0, MAX_PROMPT_CHARS - 1)}…` : cleaned;
@@ -225,6 +237,7 @@ function parseClaude(text: string, fileName: string): ParsedSession {
   const events: SessionEvent[] = [];
   let current = newEvent();
   let model = '';
+  const modelCounts = new Map<string, number>();
   let date = '';
   let sessionId = '';
   let cwd = '';
@@ -265,7 +278,10 @@ function parseClaude(text: string, fileName: string): ParsedSession {
       const key = String(entry.message.id ?? entry.requestId ?? entry.uuid ?? index);
       if (seenAssistant.has(key)) return;
       seenAssistant.add(key);
-      if (!model && entry.message.model) model = String(entry.message.model);
+      if (entry.message.model) {
+        model = String(entry.message.model);
+        modelCounts.set(model, (modelCounts.get(model) ?? 0) + 1);
+      }
       current.freshInput += num(u.input_tokens);
       current.cacheRead += num(u.cache_read_input_tokens);
       current.cacheWrite += num(u.cache_creation_input_tokens);
@@ -281,7 +297,7 @@ function parseClaude(text: string, fileName: string): ParsedSession {
     providerLabel: PROVIDER_LABELS['claude-code'],
     id: sessionId || fallbackId,
     name: cwd ? basename(cwd) : fallbackId,
-    model: model || 'Claude Code',
+    model: pickModel(modelCounts, model) || 'Claude Code',
     date,
     prompts,
     usage: usageFromEvents(events, null),
@@ -293,6 +309,7 @@ function parseCodex(text: string, fileName: string): ParsedSession {
   const entries = parseLines(text) as Array<Record<string, any>>;
   let sessionId = '';
   let model = '';
+  const modelCounts = new Map<string, number>();
   let date = '';
   let cwd = '';
   let prompts = 0;
@@ -320,8 +337,11 @@ function parseCodex(text: string, fileName: string): ParsedSession {
       if (!cwd && payload.cwd) cwd = String(payload.cwd);
       if (!date && payload.timestamp) date = isoDate(payload.timestamp);
     }
-    if (!model && payload && (type === 'turn_context' || type === 'session_meta') && payload.model) {
+    if (payload && (type === 'turn_context' || type === 'session_meta') && payload.model) {
       model = String(payload.model);
+      if (type === 'turn_context') {
+        modelCounts.set(model, (modelCounts.get(model) ?? 0) + 1);
+      }
     }
 
     if (type === 'event_msg' && payload) {
@@ -377,7 +397,7 @@ function parseCodex(text: string, fileName: string): ParsedSession {
     providerLabel: PROVIDER_LABELS.codex,
     id: sessionId || fallbackId,
     name: cwd ? basename(cwd) : sessionId || fallbackId,
-    model: model || 'Codex',
+    model: pickModel(modelCounts, model) || 'Codex',
     date,
     prompts,
     usage: usageFromEvents(events, lastReasoningTotal > 0 ? lastReasoningTotal : null),
@@ -407,6 +427,7 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
   const seen = new Set<string>();
   let prompts = 0;
   let model = '';
+  const modelCounts = new Map<string, number>();
   let date = isoDate(info.time?.created ?? info.time?.updated ?? '');
 
   messages.forEach((msg, index) => {
@@ -438,10 +459,12 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
       current.cacheRead += num(tokens.cache?.read);
       current.cacheWrite += num(tokens.cache?.write);
     }
-    if (!model) {
-      const provider = mi.providerID ?? mi.model?.providerID ?? info.providerID ?? info.model?.providerID;
-      const id = mi.modelID ?? mi.model?.id ?? info.modelID ?? info.model?.id;
-      model = [provider, id].filter(Boolean).join('/');
+    const provider = mi.providerID ?? mi.model?.providerID ?? info.providerID ?? info.model?.providerID;
+    const id = mi.modelID ?? mi.model?.id ?? info.modelID ?? info.model?.id;
+    const nextModel = [provider, id].filter(Boolean).join('/');
+    if (nextModel) {
+      model = nextModel;
+      modelCounts.set(model, (modelCounts.get(model) ?? 0) + 1);
     }
   });
   flush();
@@ -453,7 +476,7 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
     providerLabel: PROVIDER_LABELS.opencode,
     id: String(info.id ?? fallbackId),
     name: String(info.title ?? info.id ?? fallbackId),
-    model: model || 'OpenCode',
+    model: pickModel(modelCounts, model) || 'OpenCode',
     date,
     prompts,
     usage: usageFromEvents(events, null),

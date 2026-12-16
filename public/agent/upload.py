@@ -49,6 +49,16 @@ def extract_prompt(value) -> str:
     return ""
 
 
+def pick_model(counts: dict, last_model: str) -> str:
+    best = ""
+    best_count = 0
+    for name, count in counts.items():
+        if count > best_count:
+            best = name
+            best_count = count
+    return best or last_model
+
+
 def clean_prompt(text: str) -> str:
     cleaned = text.replace("\r", "").strip()
     if len(cleaned) > MAX_PROMPT_CHARS:
@@ -131,6 +141,7 @@ def parse_claude(text: str) -> dict:
     seen_prompts = set()
     prompts = 0
     model = ""
+    model_counts = {}
 
     def flush():
         nonlocal current
@@ -177,8 +188,9 @@ def parse_claude(text: str) -> dict:
             if key in seen_assistant:
                 continue
             seen_assistant.add(key)
-            if not model and message.get("model"):
+            if message.get("model"):
                 model = str(message.get("model"))
+                model_counts[model] = model_counts.get(model, 0) + 1
             current["freshInput"] += num(usage.get("input_tokens"))
             current["cacheRead"] += num(usage.get("cache_read_input_tokens"))
             current["cacheWrite"] += num(usage.get("cache_creation_input_tokens"))
@@ -187,7 +199,7 @@ def parse_claude(text: str) -> dict:
 
     if prompts == 0 and events:
         prompts = 1
-    return {"provider": "claude-code", "model": model or "Claude Code", "prompts": prompts, "events": condense(events)}
+    return {"provider": "claude-code", "model": pick_model(model_counts, model) or "Claude Code", "prompts": prompts, "events": condense(events)}
 
 
 def parse_codex(text: str) -> dict:
@@ -196,6 +208,7 @@ def parse_codex(text: str) -> dict:
     seen_prompts = set()
     prompts = 0
     model = ""
+    model_counts = {}
     previous = None
     saw_usage = False
 
@@ -219,8 +232,10 @@ def parse_codex(text: str) -> dict:
         payload = entry.get("payload")
         if not isinstance(payload, dict):
             payload = {}
-        if not model and payload.get("model") and t in ("turn_context", "session_meta"):
+        if payload.get("model") and t in ("turn_context", "session_meta"):
             model = str(payload.get("model"))
+            if t == "turn_context":
+                model_counts[model] = model_counts.get(model, 0) + 1
         if t != "event_msg":
             continue
         if payload.get("type") == "user_message":
@@ -266,7 +281,7 @@ def parse_codex(text: str) -> dict:
     flush()
     if prompts == 0 and saw_usage:
         prompts = 1
-    return {"provider": "codex", "model": model or "Codex", "prompts": prompts, "events": condense(events)}
+    return {"provider": "codex", "model": pick_model(model_counts, model) or "Codex", "prompts": prompts, "events": condense(events)}
 
 
 def parse_opencode(text: str) -> dict:
@@ -279,6 +294,7 @@ def parse_opencode(text: str) -> dict:
     seen = set()
     prompts = 0
     model = ""
+    model_counts = {}
 
     def flush():
         nonlocal current
@@ -324,15 +340,17 @@ def parse_opencode(text: str) -> dict:
             current["thinking"] += num(tokens.get("reasoning"))
             current["cacheRead"] += num(cache.get("read"))
             current["cacheWrite"] += num(cache.get("write"))
-        if not model:
-            model_info = mi.get("model") if isinstance(mi.get("model"), dict) else {}
-            provider = mi.get("providerID") or model_info.get("providerID") or info.get("providerID")
-            model_id = mi.get("modelID") or model_info.get("id") or info.get("modelID")
-            model = "/".join([str(x) for x in (provider, model_id) if x])
+        model_info = mi.get("model") if isinstance(mi.get("model"), dict) else {}
+        provider = mi.get("providerID") or model_info.get("providerID") or info.get("providerID")
+        model_id = mi.get("modelID") or model_info.get("id") or info.get("modelID")
+        next_model = "/".join([str(x) for x in (provider, model_id) if x])
+        if next_model:
+            model = next_model
+            model_counts[model] = model_counts.get(model, 0) + 1
     flush()
     if prompts == 0 and root["messages"]:
         prompts = 1
-    return {"provider": "opencode", "model": model or "OpenCode", "prompts": prompts, "events": condense(events)}
+    return {"provider": "opencode", "model": pick_model(model_counts, model) or "OpenCode", "prompts": prompts, "events": condense(events)}
 
 
 def newest(paths):

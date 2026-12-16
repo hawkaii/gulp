@@ -29,6 +29,7 @@ import {
   sumEvents,
   type ParsedSession,
 } from './session-parse';
+import { modelLogoSvg, providerLogoSvg } from './logos';
 import {
   DEFAULT_MODEL_ID,
   MODELS,
@@ -709,7 +710,7 @@ function addSlipMessage(est: Estimate, id: number): SlipRefs {
           ? `${escapeHtml(est.activeTokens.toLocaleString('en-US'))} tokens`
           : `effort ${escapeHtml(effortLabel(est.effortChoice, est.effortUsed))}`
       }</span>
-      <span class="slip-tag">${escapeHtml(est.model.name)}</span>
+      <span class="slip-tag tag-model">${modelLogoSvg(est.model.name)}<span>${escapeHtml(est.model.name)}</span></span>
       ${addonTags}
     </div>
   `;
@@ -1359,12 +1360,13 @@ function openBill() {
 
     const meta = document.createElement('span');
     meta.className = 'bill-item-meta';
-    meta.textContent = item.estimate.importedLabel
+    const metaText = item.estimate.importedLabel
       ? `${item.estimate.taskLabel} · ${item.estimate.model.shortName}`
       : `${item.estimate.taskLabel} · ${item.estimate.model.shortName} · ${effortLabel(
           item.estimate.effortChoice,
           item.estimate.effortUsed,
         )}`;
+    meta.innerHTML = `${modelLogoSvg(item.estimate.model.name)}<span>${escapeHtml(metaText)}</span>`;
 
     const ml = document.createElement('span');
     ml.className = 'bill-item-ml';
@@ -1679,6 +1681,11 @@ function updateReplayControls() {
   replayReceiptBtn.disabled = !replayMode || !replayData;
 }
 
+function renderReplayModelText(text: string) {
+  const logo = modelLogoSvg(replayData?.model ?? '');
+  replayText.innerHTML = `${logo}<span>${escapeHtml(text)}</span>`;
+}
+
 function finishReplay() {
   if (!replayMode) return;
   replayRunning = false;
@@ -1687,7 +1694,7 @@ function finishReplay() {
   input.placeholder = 'Session replayed — try your own prompt…';
   autoGrow();
   if (replayData) {
-    replayText.textContent = `${replayData.model || replayData.providerLabel} · replay finished`;
+    renderReplayModelText(`${replayData.model || replayData.providerLabel} · replay finished`);
   }
   renderScore();
   updateReplayControls();
@@ -1800,8 +1807,8 @@ async function initReplay() {
     document.body.classList.add('is-replay');
     handleModal.hidden = true;
     replayBar.hidden = false;
-    replayProvider.textContent = data.providerLabel;
-    replayText.textContent = data.model || 'imported session';
+    replayProvider.innerHTML = `${providerLogoSvg(data.provider)}<span>${escapeHtml(data.providerLabel)}</span>`;
+    renderReplayModelText(data.model || 'imported session');
     replayProgress.textContent = `0 / ${data.events.length}`;
     input.disabled = true;
     input.placeholder = 'Simulating imported session…';
@@ -1850,6 +1857,7 @@ const importList = $<HTMLElement>('#import-list');
 const importCopy = $<HTMLButtonElement>('#import-copy');
 const importAgentPrompt = $<HTMLElement>('#import-agent-prompt');
 const importCopyPrompt = $<HTMLButtonElement>('#import-copy-prompt');
+const importProviders = $<HTMLElement>('#import-providers');
 
 let importedSessions: ParsedSession[] = [];
 let importErrors: string[] = [];
@@ -1969,7 +1977,7 @@ function renderImportResults() {
     const badge = document.createElement('span');
     badge.className = 'import-badge';
     badge.dataset.provider = session.provider;
-    badge.textContent = session.providerLabel;
+    badge.innerHTML = `${providerLogoSvg(session.provider)}<span>${escapeHtml(session.providerLabel)}</span>`;
     const name = document.createElement('span');
     name.className = 'import-session-name';
     name.textContent = session.name;
@@ -1983,13 +1991,15 @@ function renderImportResults() {
 
     const meta = document.createElement('p');
     meta.className = 'import-session-meta';
-    meta.textContent = [
-      session.model,
-      session.date,
-      `${session.prompts} prompt${session.prompts === 1 ? '' : 's'}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    meta.innerHTML = `${modelLogoSvg(session.model)}<span>${escapeHtml(
+      [
+        session.model,
+        session.date,
+        `${session.prompts} prompt${session.prompts === 1 ? '' : 's'}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )}</span>`;
 
     const dl = document.createElement('dl');
     dl.className = 'import-token-grid';
@@ -2123,6 +2133,18 @@ updateControlLabels();
 renderScore();
 autoGrow();
 importAgentPrompt.textContent = buildAgentPrompt();
+importProviders.innerHTML = (
+  [
+    ['claude-code', 'Claude Code'],
+    ['codex', 'Codex'],
+    ['opencode', 'OpenCode'],
+  ] as const
+)
+  .map(
+    ([provider, label]) =>
+      `<span class="import-provider-pill" data-provider="${provider}">${providerLogoSvg(provider)}<span>${label}</span></span>`,
+  )
+  .join('');
 renderPipes(pipesEl);
 renderHeaderWall();
 void refreshHeaderTop();
