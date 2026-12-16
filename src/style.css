@@ -11,7 +11,7 @@
   --font-body: 'Fraunces', Georgia, serif;
   --font-mono: 'Space Mono', 'Courier New', monospace;
   --font-hand: 'Caveat', 'Comic Sans MS', cursive;
-  --header-h: 84px;
+  --header-h: 100px;
   --footer-h: 36px;
   --critter-w: clamp(180px, 18vw, 280px);
   --col-w: min(720px, calc(100vw - var(--critter-w) - var(--critter-w) - 56px));
@@ -224,9 +224,9 @@ a:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.02em;
-  color: rgba(21, 21, 21, 0.68);
+  color: rgba(21, 21, 21, 0.74);
   text-shadow:
     0 1px 0 rgba(207, 228, 238, 0.92),
     0 0 8px rgba(207, 228, 238, 0.95);
@@ -251,13 +251,14 @@ a:focus-visible {
 .header-wall {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 2px;
+  gap: 7px;
+  margin-top: 3px;
   max-width: 100%;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 7.5px;
-  letter-spacing: 0.02em;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
@@ -275,14 +276,15 @@ a:focus-visible {
   max-width: 55%;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 1px 6px 2px;
-  border: 1.5px solid var(--ink);
+  padding: 3px 10px 4px;
+  border: 2px solid var(--ink);
   border-radius: 999px;
   background: var(--acid);
+  box-shadow: 2px 2px 0 var(--ink);
   font-family: var(--font-mono);
-  font-size: inherit;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: inherit;
+  line-height: 1.1;
   color: var(--ink);
   cursor: pointer;
 }
@@ -306,7 +308,9 @@ a:focus-visible {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: rgba(21, 21, 21, 0.78);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(21, 21, 21, 0.82);
   text-decoration: none;
 }
 
@@ -316,16 +320,16 @@ a:focus-visible {
 }
 
 .chat-title {
-  max-width: 30vw;
+  max-width: 34vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-body);
   font-style: italic;
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 1.15;
-  color: rgba(21, 21, 21, 0.67);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.12;
+  color: rgba(21, 21, 21, 0.8);
   text-shadow:
     0 1px 0 rgba(207, 228, 238, 0.92),
     0 0 8px rgba(207, 228, 238, 0.95);
@@ -2878,11 +2882,12 @@ figcaption {
   width: var(--col-w);
   max-width: 720px;
   margin: 10px auto 0;
-  padding: 10px 15px;
+  padding: 9px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 7px 10px;
   background: var(--cream);
   border: 2.5px solid var(--ink);
   border-radius: 14px;
@@ -2929,13 +2934,54 @@ body.is-replay .import-banner {
   color: rgba(21, 21, 21, 0.75);
 }
 
+.replay-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .replay-progress {
   flex: none;
+  margin-right: 2px;
   font-family: var(--font-display);
   font-size: 15px;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.replay-btn {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.replay-btn:hover:not(:disabled) {
+  background: var(--coral);
+  color: var(--cream);
+}
+
+.replay-btn[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+
+.replay-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .import-card {
@@ -3358,8 +3404,24 @@ body.is-replay .import-banner {
   }
 
   .header-source {
-    font-size: 6.5px;
+    font-size: 7px;
     max-width: 100%;
+  }
+
+  .header-wall {
+    font-size: 9px;
+    gap: 5px;
+  }
+
+  .wall-you {
+    padding: 2px 8px 3px;
+    border-width: 1.5px;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    font-size: 9px;
+  }
+
+  .wall-top {
+    font-size: 8px;
   }
 
   .source-prefix {
@@ -3695,7 +3757,7 @@ body.is-replay .import-banner {
 
 @media (max-width: 899px) {
   :root {
-    --header-h: calc(98px + env(safe-area-inset-top, 0px));
+    --header-h: calc(104px + env(safe-area-inset-top, 0px));
     --footer-h: calc(34px + env(safe-area-inset-bottom, 0px));
     --critter-w: clamp(140px, 42vw, 220px);
     --stage-h: clamp(240px, 28dvh, 320px);
@@ -3716,13 +3778,25 @@ body.is-replay .import-banner {
   }
 
   .header-source {
-    font-size: 6.5px;
+    font-size: 7px;
     margin-top: 1px;
   }
 
   .header-wall {
-    font-size: 6.5px;
+    font-size: 9px;
     margin-top: 1px;
+    gap: 5px;
+  }
+
+  .wall-you {
+    padding: 2px 8px 3px;
+    border-width: 1.5px;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    font-size: 9px;
+  }
+
+  .wall-top {
+    font-size: 8px;
   }
 
   .header-reset {
@@ -3768,8 +3842,27 @@ body.is-replay .import-banner {
     width: calc(100% - 20px);
     max-width: none;
     margin: 4px auto 0;
-    padding: 8px 11px;
+    padding: 7px 9px;
+    gap: 5px 7px;
     box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .replay-text {
+    display: none;
+  }
+
+  .replay-controls {
+    gap: 4px;
+  }
+
+  .replay-progress {
+    font-size: 13px;
+  }
+
+  .replay-btn {
+    min-height: 25px;
+    padding: 0 7px;
+    font-size: 7px;
   }
 
   .import-banner {

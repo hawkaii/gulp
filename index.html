@@ -131,7 +131,24 @@
           <span class="replay-badge" id="replay-provider">Claude Code</span>
           <span class="replay-text" id="replay-text">replaying imported session</span>
         </div>
-        <strong class="replay-progress" id="replay-progress">0 / 0</strong>
+        <div class="replay-controls">
+          <strong class="replay-progress" id="replay-progress">0 / 0</strong>
+          <button
+            class="replay-btn"
+            id="replay-speed"
+            type="button"
+            aria-pressed="false"
+            title="Toggle 2× replay speed"
+          >
+            2×
+          </button>
+          <button class="replay-btn" id="replay-finish" type="button" title="Finish replay now">
+            finish
+          </button>
+          <button class="replay-btn" id="replay-receipt" type="button" title="Open water bill receipt">
+            receipt
+          </button>
+        </div>
       </section>
 
       <section class="import-banner" aria-labelledby="import-banner-title">

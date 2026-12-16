@@ -30,6 +30,7 @@ export type FlightOptions = {
   maxSeconds?: number;
   maxBounces?: number;
   returnMs?: number;
+  speed?: number;
 };
 
 export const RESTITUTION = 0.82;
@@ -49,7 +50,8 @@ function transformFor(body: Body, x: number, y: number, angle: number): string {
 export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions = {}): FlightController {
   const maxSeconds = options.maxSeconds ?? MAX_SECONDS;
   const maxBounces = options.maxBounces ?? MAX_BOUNCES;
-  const returnMs = options.returnMs ?? 720;
+  const speed = Math.max(0.25, options.speed ?? 1);
+  const returnMs = (options.returnMs ?? 720) / speed;
   const critters = document.querySelector<HTMLElement>('.critters');
   const elements = Array.from(document.querySelectorAll<HTMLElement>('.critter'));
   if (!critters || elements.length === 0) {
@@ -167,7 +169,7 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
       cleanupClasses();
       for (const body of bodies) {
         body.el.classList.add('just-landed');
-        window.setTimeout(() => body.el.classList.remove('just-landed'), 780);
+        window.setTimeout(() => body.el.classList.remove('just-landed'), 780 / speed);
       }
       callbacks.onDone();
     }, returnMs);
@@ -175,9 +177,9 @@ export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions 
 
   function frame(now: number) {
     if (finished) return;
-    const dt = Math.min((now - last) / 1000, 0.032);
+    const dt = Math.min((now - last) / 1000, 0.032) * speed;
     last = now;
-    const elapsed = (now - start) / 1000;
+    const elapsed = ((now - start) / 1000) * speed;
 
     for (const body of bodies) {
       body.vy += GRAVITY * dt;

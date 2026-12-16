@@ -151,6 +151,9 @@ const replayBar = $<HTMLElement>('#replay-bar');
 const replayProvider = $<HTMLElement>('#replay-provider');
 const replayText = $<HTMLElement>('#replay-text');
 const replayProgress = $<HTMLElement>('#replay-progress');
+const replaySpeedBtn = $<HTMLButtonElement>('#replay-speed');
+const replayFinishBtn = $<HTMLButtonElement>('#replay-finish');
+const replayReceiptBtn = $<HTMLButtonElement>('#replay-receipt');
 const leagueForm = $<HTMLFormElement>('#league-form');
 const leagueHandle = $<HTMLInputElement>('#league-handle');
 const leagueSubmit = $<HTMLButtonElement>('#league-submit');
@@ -182,6 +185,7 @@ let replayData: ReplayData | null = null;
 let replayIndex = 0;
 let replayTimer = 0;
 let replayRunning = false;
+let replaySpeed = 1;
 
 const state = {
   soundOn: true,
@@ -282,7 +286,7 @@ function launchBellyFlight() {
   sendLabel.textContent = 'hold on…';
 
   blastBurst('sam');
-  window.setTimeout(() => blastBurst('dario'), 240);
+  window.setTimeout(() => blastBurst('dario'), replayMode ? 240 / replaySpeed : 240);
 
   flight = launchFlight(
     {
@@ -316,7 +320,7 @@ function launchBellyFlight() {
         if (!isCompact()) input.focus();
       },
     },
-    { maxSeconds: 8, maxBounces: 14, returnMs: 820 },
+    { maxSeconds: 8, maxBounces: 14, returnMs: 820, speed: replayMode ? replaySpeed : 1 },
   );
 }
 
@@ -576,7 +580,7 @@ function spawnDrop(who: Who, est: Estimate, run: number) {
     c,
     p1,
     t0: performance.now(),
-    dur: replayMode ? 140 + Math.random() * 60 : prefersReducedMotion() ? 300 : dur,
+    dur: replayMode ? (140 + Math.random() * 60) / replaySpeed : prefersReducedMotion() ? 300 : dur,
     size: (small ? 6.5 : 8.5) + Math.random() * 2.6,
     value: est.dropMl,
     who,
@@ -801,7 +805,7 @@ function startPour(est: Estimate, slip: SlipRefs) {
   renderScore();
 
   const stagger = replayMode
-    ? Math.min(10, Math.max(3, 380 / est.drops))
+    ? Math.min(10, Math.max(3, 380 / est.drops)) / replaySpeed
     : prefersReducedMotion()
       ? 55
       : Math.min(130, Math.max(38, 2800 / est.drops));
@@ -1664,7 +1668,15 @@ function replayEstimate(data: ReplayData, event: ReplayEvent, number: number): E
 function scheduleReplayNext(delayMs: number) {
   if (!replayMode || !replayRunning) return;
   window.clearTimeout(replayTimer);
-  replayTimer = window.setTimeout(injectNextReplayEvent, delayMs);
+  replayTimer = window.setTimeout(injectNextReplayEvent, delayMs / Math.max(1, replaySpeed));
+}
+
+function updateReplayControls() {
+  const active = replayRunning;
+  replaySpeedBtn.setAttribute('aria-pressed', String(replaySpeed === 2));
+  replaySpeedBtn.disabled = !active;
+  replayFinishBtn.disabled = !active;
+  replayReceiptBtn.disabled = !replayMode || !replayData;
 }
 
 function finishReplay() {
@@ -1678,7 +1690,71 @@ function finishReplay() {
     replayText.textContent = `${replayData.model || replayData.providerLabel} · replay finished`;
   }
   renderScore();
+  updateReplayControls();
   if (!isCompact()) input.focus();
+}
+
+function finalizeReplayState() {
+  if (!replayMode || !replayData) return;
+  window.clearTimeout(replayTimer);
+  if (flight) {
+    flight.cancel();
+    flight = null;
+  }
+  state.flying = false;
+  runId += 1;
+  activeDrops = [];
+  splashes = [];
+  faucet.classList.remove('pouring');
+  pipesEl.classList.remove('pouring');
+  state.pouring = false;
+  liveMl = 0;
+  landed = 0;
+  pendingFly = 0;
+  totalDrops = 0;
+  bellyMl = 0;
+  updateBelly();
+  if (currentSlip && currentEstimate) {
+    currentSlip.water.textContent = formatMl(currentEstimate.waterMl);
+    currentSlip.sub.textContent = `water swallowed · ${currentEstimate.drops} drops`;
+    currentSlip.slip.classList.add('done');
+  }
+  currentEstimate = null;
+  currentSlip = null;
+  sendBtn.disabled = false;
+  sendBtn.classList.remove('busy');
+  sendLabel.textContent = 'drop it';
+
+  while (replayIndex < replayData.events.length) {
+    const number = replayIndex + 1;
+    const event = replayData.events[replayIndex];
+    const est = replayEstimate(replayData, event, number);
+    const promptText = event.prompt?.trim() || `prompt #${number} · ${replayData.providerLabel}`;
+    billNo += 1;
+    document.body.classList.add('has-chat');
+    addUserMessage(promptText, billNo);
+    const slip = addSlipMessage(est, billNo);
+    slip.water.textContent = formatMl(est.waterMl);
+    slip.sub.textContent = `water swallowed · ${est.drops} drops`;
+    slip.slip.classList.add('done');
+    sessionItems.push({ id: billNo, prompt: promptText, estimate: est });
+    replayIndex += 1;
+  }
+  replayProgress.textContent = `${replayData.events.length} / ${replayData.events.length}`;
+  state.session = { prompts: 0, ml: 0, drops: 0, wh: 0, co2: 0, onsite: 0, tokens: 0 };
+  for (const item of sessionItems) {
+    const e = item.estimate;
+    state.session.prompts += 1;
+    state.session.ml += e.waterMl;
+    state.session.drops += e.drops;
+    state.session.wh += e.wh;
+    state.session.co2 += e.co2G;
+    state.session.onsite += e.onsiteMl;
+    state.session.tokens += e.activeTokens;
+  }
+  renderScore();
+  finishReplay();
+  scrollToBottom('smooth');
 }
 
 function injectNextReplayEvent() {
@@ -1704,6 +1780,7 @@ function injectNextReplayEvent() {
   const slip = addSlipMessage(est, billNo);
   sessionItems.push({ id: billNo, prompt: promptText, estimate: est });
   invalidateBillShare();
+  updateReplayControls();
   startPour(est, slip);
   window.requestAnimationFrame(() => scrollToBottom(prefersReducedMotion() ? 'auto' : 'smooth'));
   input.blur();
@@ -1730,6 +1807,7 @@ async function initReplay() {
     input.placeholder = 'Simulating imported session…';
     autoGrow();
     replayRunning = true;
+    updateReplayControls();
     window.setTimeout(() => {
       if (replayRunning) injectNextReplayEvent();
     }, 650);
@@ -1737,6 +1815,21 @@ async function initReplay() {
     // not a valid simulation link: stay on the normal page
   }
 }
+
+replaySpeedBtn.addEventListener('click', () => {
+  replaySpeed = replaySpeed === 2 ? 1 : 2;
+  updateReplayControls();
+});
+
+replayFinishBtn.addEventListener('click', () => {
+  if (replayRunning) finalizeReplayState();
+});
+
+replayReceiptBtn.addEventListener('click', () => {
+  if (!replayMode || !replayData) return;
+  if (replayRunning) finalizeReplayState();
+  openBill();
+});
 
 /* ---------- session import ---------- */
 
