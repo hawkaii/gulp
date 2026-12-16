@@ -9,7 +9,7 @@ A parody chat toy: type an AI prompt, watch the model estimate its water bill, a
 - **Tap pipes.** Two steel pipes with a brass tap manifold, brass collars and flared nozzles run from the tap to just above each mouth. The water travels sideways through the pipes and falls into the open mouths. On small screens the pipes are hidden and the drops arc from the tap.
 - **Wall of Thirst leaderboard.** The game: drink as much water as you can in one session. After your first prompt Gulp asks for your X username (you can skip). From the finish bill, post your session total. One best score per handle, ranked by mL. Top 10 get a shout-out and link to their X profile. The header shows your saved @handle and the #1 score. Page: `/leaderboard/`.
 - **Session import.** A big card in the chat opens an import sheet. Drop Claude Code or Codex JSONL exports, or paste an `opencode export` JSON. Files stay in the browser. Tokens and thinking turn into water, Wh, CO₂ and glasses. Cached input counts at 0.25× by default with a full-rate toggle. Imports are report-only.
-- **Agent upload + simulation link.** The import sheet has a copyable prompt. Paste it into Claude Code, Codex or OpenCode. The agent runs `public/agent/upload.py` (also served at `/agent/upload.py`), which finds the newest transcript locally, sums token totals and per-prompt events, posts only numbers to `POST /api/simulate`, and prints a `/s/<id>` link. That page replays the session prompt by prompt: slips, growing belly stages, and balloon blasts every 20 mL. No transcript text or code is uploaded.
+- **Agent upload + simulation link.** The import sheet has a copyable prompt. Paste it into Claude Code, Codex or OpenCode. The agent runs `public/agent/upload.py` (also served at `/agent/upload.py`), which finds the newest transcript locally, sums token totals and per-prompt events, posts only numbers to `POST /api/simulate`, and prints a `/s/<id>` link. That link opens Gulp in replay mode: prompts are injected into the real chat one by one at about a 1-second delay, using the real per-prompt token data for water, drops, belly growth and blasts. No transcript text or code is uploaded.
 - **One compact slip per prompt.** No full receipt in the chat.
 - **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
 - **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
@@ -71,9 +71,9 @@ Local full stack (Worker + D1 + built site): `bun run build`, then `npx wrangler
 - `src/estimate.ts` — task-size and token → water/power/CO₂ estimate
 - `src/models.ts` — models.dev snapshot with efforts and prices
 - `src/session-parse.ts` — Claude Code, Codex and OpenCode session parsers + token usage and prompt events
+- `src/main.ts` — also runs `/s/<id>` replay mode on the main page
 - `src/water.ts` — shared token → water/Wh/CO₂ math (browser and Worker)
 - `public/agent/upload.py` — Python agent helper: finds newest session, sends totals, prints link
-- `sim/index.html`, `src/sim.ts`, `src/sim.css` — `/s/<id>` session simulation page
 - `migrations/0003_simulations.sql` — D1 table for simulation links
 - `worker/index.ts` — leaderboard API (GET/POST `/api/leaderboard`)
 - `migrations/` — D1 schema for `scores` and the write rate limit

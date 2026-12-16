@@ -516,7 +516,7 @@ export default {
     }
 
     if (url.pathname.startsWith('/s/') && request.method === 'GET') {
-      const assetUrl = new URL('/sim/', url);
+      const assetUrl = new URL('/', url);
       return env.ASSETS.fetch(new Request(assetUrl.toString(), { headers: request.headers }));
     }
 

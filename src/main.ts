@@ -9,7 +9,9 @@ import '@fontsource/caveat/600.css';
 import './style.css';
 
 import {
+  ANCHOR,
   CACHE_READ_FACTOR,
+  DROP_ML,
   compareWater,
   effortLabel,
   estimatePrompt,
@@ -130,10 +132,40 @@ const headerWall = $<HTMLElement>('#header-wall');
 const wallYou = $<HTMLButtonElement>('#wall-you');
 const wallSep = $<HTMLElement>('#wall-sep');
 const wallTop = $<HTMLElement>('#wall-top');
+const replayBar = $<HTMLElement>('#replay-bar');
+const replayProvider = $<HTMLElement>('#replay-provider');
+const replayText = $<HTMLElement>('#replay-text');
+const replayProgress = $<HTMLElement>('#replay-progress');
 const leagueForm = $<HTMLFormElement>('#league-form');
 const leagueHandle = $<HTMLInputElement>('#league-handle');
 const leagueSubmit = $<HTMLButtonElement>('#league-submit');
 const leagueMsg = $<HTMLElement>('#league-msg');
+
+type ReplayEvent = {
+  freshInput: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  thinking: number;
+  ml: number;
+};
+
+type ReplayData = {
+  id: string;
+  provider: string;
+  providerLabel: string;
+  model: string;
+  prompts: number;
+  cacheFactor: number;
+  totals: { waterMl: number; activeTokens: number };
+  events: ReplayEvent[];
+};
+
+let replayMode = false;
+let replayData: ReplayData | null = null;
+let replayIndex = 0;
+let replayTimer = 0;
+let replayRunning = false;
 
 const state = {
   soundOn: true,
@@ -227,7 +259,7 @@ function blastBurst(who: Who) {
   playBoing('blast');
 }
 
-function launchBellyFlight() {
+function launchBellyFlight(fast = false) {
   state.flying = true;
   sendBtn.disabled = true;
   sendBtn.classList.add('busy');
@@ -236,28 +268,36 @@ function launchBellyFlight() {
   blastBurst('sam');
   window.setTimeout(() => blastBurst('dario'), 240);
 
-  flight = launchFlight({
-    onCollision: (x, y, kind) => {
-      spawnSplash(x, y);
-      showBoing(
-        x,
-        y,
-        kind === 'pair' ? 'BONK!' : kind === 'kick' ? 'WHEE!' : 'BOING!',
-      );
-      playBoing(kind);
+  flight = launchFlight(
+    {
+      onCollision: (x, y, kind) => {
+        spawnSplash(x, y);
+        showBoing(
+          x,
+          y,
+          kind === 'pair' ? 'BONK!' : kind === 'kick' ? 'WHEE!' : 'BOING!',
+        );
+        playBoing(kind);
+      },
+      onDone: () => {
+        flight = null;
+        state.flying = false;
+        bellyMl = 0;
+        updateBelly();
+        sendBtn.disabled = false;
+        sendBtn.classList.remove('busy');
+        sendLabel.textContent = 'drop it';
+        renderScore();
+        if (fast || replayMode) {
+          input.blur();
+          if (replayRunning) scheduleReplayNext(300);
+          return;
+        }
+        if (!isCompact()) input.focus();
+      },
     },
-    onDone: () => {
-      flight = null;
-      state.flying = false;
-      bellyMl = 0;
-      updateBelly();
-      sendBtn.disabled = false;
-      sendBtn.classList.remove('busy');
-      sendLabel.textContent = 'drop it';
-      renderScore();
-      if (!isCompact()) input.focus();
-    },
-  });
+    fast ? { maxSeconds: 0.7, maxBounces: 2, returnMs: 170 } : undefined,
+  );
 }
 
 /* ---------- score ---------- */
@@ -512,7 +552,7 @@ function spawnDrop(who: Who, est: Estimate, run: number) {
     c,
     p1,
     t0: performance.now(),
-    dur: prefersReducedMotion() ? 300 : dur,
+    dur: replayMode ? 140 + Math.random() * 60 : prefersReducedMotion() ? 300 : dur,
     size: (small ? 6.5 : 8.5) + Math.random() * 2.6,
     value: est.dropMl,
     who,
@@ -636,7 +676,11 @@ function addSlipMessage(est: Estimate, id: number): SlipRefs {
     <p class="slip-sub">water swallowed · 0 / ${est.drops} drops</p>
     <div class="slip-tags">
       <span class="slip-tag">${escapeHtml(est.taskLabel)}</span>
-      <span class="slip-tag">effort ${escapeHtml(effortLabel(est.effortChoice, est.effortUsed))}</span>
+      <span class="slip-tag">${
+        est.importedLabel
+          ? `${escapeHtml(est.activeTokens.toLocaleString('en-US'))} tokens`
+          : `effort ${escapeHtml(effortLabel(est.effortChoice, est.effortUsed))}`
+      }</span>
       <span class="slip-tag">${escapeHtml(est.model.name)}</span>
       ${addonTags}
     </div>
@@ -698,9 +742,14 @@ function finishRun(run: number) {
       bellyMl = 0;
       updateBelly();
     } else {
-      launchBellyFlight();
+      launchBellyFlight(replayMode);
       return;
     }
+  }
+
+  if (replayMode) {
+    if (replayRunning) scheduleReplayNext(430);
+    return;
   }
 
   if (!isCompact()) input.focus();
@@ -727,9 +776,11 @@ function startPour(est: Estimate, slip: SlipRefs) {
   renderPipes(pipesEl);
   renderScore();
 
-  const stagger = prefersReducedMotion()
-    ? 55
-    : Math.min(130, Math.max(38, 2800 / est.drops));
+  const stagger = replayMode
+    ? Math.min(10, Math.max(3, 380 / est.drops))
+    : prefersReducedMotion()
+      ? 55
+      : Math.min(130, Math.max(38, 2800 / est.drops));
 
   for (let i = 0; i < est.drops; i += 1) {
     window.setTimeout(() => {
@@ -1122,10 +1173,12 @@ function openBill() {
 
     const meta = document.createElement('span');
     meta.className = 'bill-item-meta';
-    meta.textContent = `${item.estimate.taskLabel} · ${item.estimate.model.shortName} · ${effortLabel(
-      item.estimate.effortChoice,
-      item.estimate.effortUsed,
-    )}`;
+    meta.textContent = item.estimate.importedLabel
+      ? `${item.estimate.taskLabel} · ${item.estimate.model.shortName}`
+      : `${item.estimate.taskLabel} · ${item.estimate.model.shortName} · ${effortLabel(
+          item.estimate.effortChoice,
+          item.estimate.effortUsed,
+        )}`;
 
     const ml = document.createElement('span');
     ml.className = 'bill-item-ml';
@@ -1193,7 +1246,7 @@ function shakeComposer() {
 
 function submitPrompt(raw: string) {
   const text = raw.trim();
-  if (!text || state.pouring) return;
+  if (!text || state.pouring || replayRunning) return;
 
   const model = getModel(state.modelId);
   const estimate = estimatePrompt(text, model, state.effort);
@@ -1316,6 +1369,130 @@ soundBtn.addEventListener('click', () => {
     }
   }
 });
+
+/* ---------- session replay on the main page ---------- */
+
+function getReplayId(): string {
+  const match = window.location.pathname.match(/^\/s\/([a-z0-9]{6,16})\/?$/);
+  if (match) return match[1];
+  return new URLSearchParams(window.location.search).get('sim') ?? '';
+}
+
+function replayEstimate(data: ReplayData, event: ReplayEvent, number: number): Estimate {
+  const water = tokensToEstimate(event, data.cacheFactor);
+  const drops = clamp(Math.round(water.waterMl / DROP_ML), 6, 72);
+  const dropMl = water.waterMl / drops;
+  const baseModel = getModel(state.modelId);
+  const modelName = data.model || data.providerLabel;
+  const model = { ...baseModel, name: modelName, shortName: modelName };
+  const factor = water.activeTokens / ANCHOR.tokens;
+  return {
+    prompt: `Imported ${data.providerLabel} prompt #${number}`,
+    model,
+    task: 'research',
+    taskLabel: 'imported session',
+    effortChoice: 'auto',
+    effortUsed: 'medium',
+    typedTokens: 0,
+    hiddenTokens: 0,
+    inputTokens: event.freshInput + event.cacheRead + event.cacheWrite,
+    thinkingTokens: event.thinking,
+    answerTokens: event.output,
+    stepCount: 1,
+    activeTokens: water.activeTokens,
+    wh: water.wh,
+    gridMl: water.gridMl,
+    onsiteMl: water.onsiteMl,
+    addonMl: 0,
+    waterMl: water.waterMl,
+    co2G: water.co2G,
+    drops,
+    dropMl,
+    factor,
+    multLabel: factor < 1.08 ? '1× median query' : `${factor.toFixed(1)}× median query`,
+    compare: compareWater(water.waterMl),
+    rangeLowMl: water.waterMl * 0.7,
+    rangeHighMl: water.waterMl * 1.4,
+    apiUsd: 0,
+    addOns: [],
+    importedLabel: data.providerLabel,
+  };
+}
+
+function scheduleReplayNext(delayMs: number) {
+  if (!replayMode || !replayRunning) return;
+  window.clearTimeout(replayTimer);
+  replayTimer = window.setTimeout(injectNextReplayEvent, delayMs);
+}
+
+function finishReplay() {
+  if (!replayMode) return;
+  replayRunning = false;
+  window.clearTimeout(replayTimer);
+  input.disabled = false;
+  input.placeholder = 'Session replayed — try your own prompt…';
+  autoGrow();
+  if (replayData) {
+    replayText.textContent = `${replayData.model || replayData.providerLabel} · replay finished`;
+  }
+  renderScore();
+  if (!isCompact()) input.focus();
+}
+
+function injectNextReplayEvent() {
+  if (!replayMode || !replayData || !replayRunning) return;
+  if (replayIndex >= replayData.events.length) {
+    finishReplay();
+    return;
+  }
+  const event = replayData.events[replayIndex];
+  const number = replayIndex + 1;
+  replayIndex += 1;
+  replayProgress.textContent = `${number} / ${replayData.events.length}`;
+  const est = replayEstimate(replayData, event, number);
+
+  billNo += 1;
+  document.body.classList.add('has-chat');
+  renderPipes(pipesEl);
+  window.requestAnimationFrame(() => renderPipes(pipesEl));
+  window.setTimeout(() => renderPipes(pipesEl), 420);
+  chatTitle.textContent = `${replayData.providerLabel} session`;
+  addUserMessage(`prompt #${number} · ${replayData.providerLabel}`, billNo);
+  const slip = addSlipMessage(est, billNo);
+  sessionItems.push({ id: billNo, prompt: est.prompt, estimate: est });
+  startPour(est, slip);
+  window.requestAnimationFrame(() => scrollToBottom(prefersReducedMotion() ? 'auto' : 'smooth'));
+  input.blur();
+}
+
+async function initReplay() {
+  const id = getReplayId();
+  if (!id) return;
+  try {
+    const res = await fetch(`/api/simulate/${encodeURIComponent(id)}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = (await res.json()) as ReplayData;
+    if (!data || !Array.isArray(data.events) || data.events.length === 0) return;
+    replayMode = true;
+    replayData = data;
+    replayIndex = 0;
+    document.body.classList.add('is-replay');
+    handleModal.hidden = true;
+    replayBar.hidden = false;
+    replayProvider.textContent = data.providerLabel;
+    replayText.textContent = data.model || 'imported session';
+    replayProgress.textContent = `0 / ${data.events.length}`;
+    input.disabled = true;
+    input.placeholder = 'Simulating imported session…';
+    autoGrow();
+    replayRunning = true;
+    window.setTimeout(() => {
+      if (replayRunning) injectNextReplayEvent();
+    }, 650);
+  } catch {
+    // not a valid simulation link: stay on the normal page
+  }
+}
 
 /* ---------- session import ---------- */
 
@@ -1609,9 +1786,10 @@ autoGrow();
 renderPipes(pipesEl);
 renderHeaderWall();
 void refreshHeaderTop();
-if (!lastHandle && !storageSkipped()) {
+if (!getReplayId() && !lastHandle && !storageSkipped()) {
   window.setTimeout(() => {
     if (handleModal.hidden) openHandleModal();
   }, 350);
 }
+void initReplay();
 if (document.fonts) void document.fonts.ready.then(() => renderPipes(pipesEl));

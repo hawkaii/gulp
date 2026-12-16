@@ -148,6 +148,8 @@ export type Estimate = {
   rangeHighMl: number;
   apiUsd: number;
   addOns: AddOn[];
+  /** Set when this estimate is reconstructed from an imported session event. */
+  importedLabel?: string;
 };
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

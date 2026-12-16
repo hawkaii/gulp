@@ -26,6 +26,12 @@ export type FlightController = {
   cancel: () => void;
 };
 
+export type FlightOptions = {
+  maxSeconds?: number;
+  maxBounces?: number;
+  returnMs?: number;
+};
+
 export const RESTITUTION = 0.82;
 export const GRAVITY = 180;
 export const MAX_SECONDS = 8;
@@ -40,7 +46,10 @@ function transformFor(body: Body, x: number, y: number, angle: number): string {
   return `translate(${(x - body.halfW).toFixed(2)}px, ${(y - body.halfH).toFixed(2)}px) rotate(${angle.toFixed(2)}deg)`;
 }
 
-export function launchFlight(callbacks: FlightCallbacks): FlightController {
+export function launchFlight(callbacks: FlightCallbacks, options: FlightOptions = {}): FlightController {
+  const maxSeconds = options.maxSeconds ?? MAX_SECONDS;
+  const maxBounces = options.maxBounces ?? MAX_BOUNCES;
+  const returnMs = options.returnMs ?? 720;
   const critters = document.querySelector<HTMLElement>('.critters');
   const elements = Array.from(document.querySelectorAll<HTMLElement>('.critter'));
   if (!critters || elements.length === 0) {
@@ -147,7 +156,7 @@ export function launchFlight(callbacks: FlightCallbacks): FlightController {
     window.clearTimeout(returnTimer);
 
     for (const body of bodies) {
-      body.el.style.transition = 'transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1)';
+      body.el.style.transition = `transform ${returnMs}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
       body.el.style.transform = `translate(${(body.base.x - body.halfW).toFixed(2)}px, ${(
         body.base.y - body.halfH
       ).toFixed(2)}px) rotate(0deg)`;
@@ -155,7 +164,7 @@ export function launchFlight(callbacks: FlightCallbacks): FlightController {
     returnTimer = window.setTimeout(() => {
       cleanupClasses();
       callbacks.onDone();
-    }, 720);
+    }, returnMs);
   }
 
   function frame(now: number) {
@@ -224,7 +233,7 @@ export function launchFlight(callbacks: FlightCallbacks): FlightController {
       }
     }
 
-    if (elapsed >= MAX_SECONDS || totalBounces >= MAX_BOUNCES) {
+    if (elapsed >= maxSeconds || totalBounces >= maxBounces) {
       finish();
       return;
     }
