@@ -12,8 +12,8 @@ describe('belly fullness', () => {
 
   it('grows with every sip', () => {
     const sip = bellyFullness(0.8);
-    const cup = bellyFullness(10);
-    const more = bellyFullness(20);
+    const cup = bellyFullness(5);
+    const more = bellyFullness(12);
     expect(sip).toBeGreaterThan(0);
     expect(cup).toBeGreaterThan(sip);
     expect(more).toBeGreaterThan(cup);

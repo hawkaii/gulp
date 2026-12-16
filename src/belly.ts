@@ -1,5 +1,5 @@
 /** Belly fullness is water swallowed since the last balloon blast. */
-export const BELLY_FULL_ML = 60;
+export const BELLY_FULL_ML = 20;
 
 export function bellyFullness(ml: number): number {
   if (ml <= 0) return 0;
