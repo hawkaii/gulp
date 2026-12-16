@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GULP FAQ — water, models and the joke</title>
+    <meta
+      name="description"
+      content="How GULP estimates the water cost of an AI prompt, where the numbers come from, why the characters inflate, and who made it."
+    />
+    <meta name="theme-color" content="#cfe4ee" />
+    <link rel="canonical" href="https://gulp.gradientdescent.wiki/faq/" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23cfe4ee'/%3E%3Cpath d='M16 4c0 0-9 10-9 16a9 9 0 0 0 18 0c0-6-9-16-9-16z' fill='%232f7fa8' stroke='%23151515' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="faq-page">
+    <div class="paper" aria-hidden="true"></div>
+
+    <header class="faq-top">
+      <a class="gd-brand" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
+        <img src="/brand/gd-mark.png" alt="" width="38" height="33" />
+        <span>Gradient Descent</span>
+      </a>
+      <a class="faq-back" href="/">← back to GULP</a>
+    </header>
+
+    <main class="faq-card">
+      <p class="faq-kicker"><span class="kicker-dot"></span> the water bill of a prompt</p>
+      <h1>GULP FAQ</h1>
+      <p class="faq-lede">
+        Short answers about the toy, the numbers, the bellies and the people who made it.
+      </p>
+
+      <div class="qa-list">
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What is Gulp?</h2>
+          <p>
+            A parody water meter for AI prompts. You type a prompt. It estimates the water, electricity and
+            CO₂ it would cost, and Ram and Dario drink it. No real AI runs here. The joke is that even a tiny
+            recipe prompt has a water bill.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Are the numbers real?</h2>
+          <p>
+            They are estimates for a joke, not measurements. The base is OpenAI's July 2026 inference study:
+            a median query is about 0.33 Wh, 0.91 mL of grid water, 0.002 mL of on-site water and 0.15 g
+            CO₂. Gulp treats that as about 1,210 active tokens and scales from there.
+          </p>
+          <p>
+            <a
+              href="https://openai.com/index/how-much-water-and-electricity-does-ai-use/"
+              target="_blank"
+              rel="noopener"
+              >Read the OpenAI study →</a
+            >
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Where does the data come from?</h2>
+          <p>
+            Two places: the OpenAI study above for the water, power and CO₂ anchor, and a local snapshot of
+            <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a> (MIT) for model names,
+            context sizes, effort levels and USD prices per 1M tokens. No data is fetched at runtime.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What is an active token?</h2>
+          <p>
+            Uncached input + thinking + answer tokens. Your prompt is counted with <code>gpt-tokenizer</code>
+            (o200k), and 960 hidden system and tool tokens are added to every request. A longer prompt alone
+            changes very little. Bigger jobs move the number.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Why does a website cost 3.6 mL and a build job 13.4 mL?</h2>
+          <p>
+            Task tiers. A quick question is about 0.8 mL. A plain “make a website” is a <strong>site build</strong>:
+            3 steps, medium effort, about 3.6 mL. A <strong>build job</strong> needs two or more concrete parts
+            such as auth, a database, tests, payments or deploy: 10 steps, high effort, about 13.4 mL.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What does the effort picker change?</h2>
+          <p>
+            Effort levels <code>none</code>, <code>low</code>, <code>medium</code>, <code>high</code>,
+            <code>xhigh</code> and <code>max</code> scale thinking and answer tokens only. They never change
+            how many steps the job takes. Auto picks a suggested level for the task and model.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Which models are included?</h2>
+          <p>
+            GPT-6.3 Astra (the default), GPT-6.1 Terra, GPT-6 Luna, Claude Fable 5.2, Claude Opus 5.5,
+            Claude Sonnet 5.5, Gemini 4 Neon and Gemini 4 Hydrogen. Prices are USD per 1M tokens from the
+            models.dev snapshot.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What is a drop?</h2>
+          <p>
+            One drop is 0.05 mL of visual water. A prompt shows 6 to 72 drops. The scoreboard counts drops,
+            but the bill uses millilitres.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What does “finish &amp; bill” show?</h2>
+          <p>
+            The session receipt: total water, electricity, CO₂, on-site water, drops, prompts, active tokens,
+            one row per prompt, and a 250 mL glass that fills with the session's water and shows the glass
+            count. The teaspoon and cup comparison lives in the bill too.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Why do their bellies grow and fly?</h2>
+          <p>
+            Each belly fills with the water since the last blast:
+            <code>log10(1 + mL) / log10(1 + 60)</code>. A round belly shows from about 3.4 mL, the huge one from
+            about 28 mL, and at 60 mL both characters blast off, bounce around the page for a few seconds and
+            deflate on landing. Click a flying character to kick it. It is cartoon pacing, not a hidden
+            calculation.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Do you send or store my prompts?</h2>
+          <p>
+            No. Gulp has no backend, no analytics, no cookies and no local storage. Prompts stay in the open
+            browser tab and vanish when you clear the session or reload. Fonts and model data are bundled
+            with the page. External links open only when you click them.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Why does my real bill differ?</h2>
+          <p>
+            A real bill depends on the model, caching, tools, subagents, the time of day, the local grid and
+            the cooling system. Gulp picks one U.S. grid mix and a simple task model. It is a toy estimate.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>Who made this?</h2>
+          <p>
+            Gulp is made by
+            <a href="https://gradientdescent.wiki/" target="_blank" rel="noopener">Gradient Descent</a>.
+            Data credits: OpenAI study, models.dev (MIT), gpt-tokenizer and the font authors. It is a parody.
+            Not affiliated with OpenAI, Anthropic, Google, or the people caricatured.
+          </p>
+        </section>
+      </div>
+
+      <div class="faq-cta-row">
+        <a class="faq-cta" href="/">Try GULP →</a>
+      </div>
+    </main>
+
+    <footer class="faq-footer">
+      <a class="faq-credit" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
+        <img src="/brand/gd-mark.png" alt="" width="18" height="16" />
+        <span>made by <strong>@gradientdescent</strong></span>
+      </a>
+      <span class="faq-sep" aria-hidden="true">·</span>
+      <a class="faq-home" href="/">GULP</a>
+    </footer>
+
+    <script type="module" src="/src/faq.ts"></script>
+  </body>
+</html>

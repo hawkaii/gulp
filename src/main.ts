@@ -99,7 +99,6 @@ const pipesEl = (() => {
   if (!el) throw new Error('Missing element: #pipes');
   return el;
 })();
-const sessCompareEl = $<HTMLElement>('#sess-compare');
 const crittersEl = $<HTMLElement>('.critters');
 
 const billModal = $<HTMLElement>('#bill-modal');
@@ -147,6 +146,22 @@ window.addEventListener('resize', () => {
   requestAnimationFrame(() => renderPipes(pipesEl));
 });
 resizeCanvas();
+
+/* keyboard on phones: lift the composer above the soft keyboard */
+function trackKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  const open = kb > 80;
+  document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`);
+  document.body.classList.toggle('kb-open', open);
+  if (open) resizeCanvas();
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', trackKeyboard);
+  window.visualViewport.addEventListener('scroll', trackKeyboard);
+}
+trackKeyboard();
 
 let runId = 0;
 let activeDrops: Drop[] = [];
@@ -230,20 +245,12 @@ function launchBellyFlight() {
 
 /* ---------- score ---------- */
 
-function teaspooons(ml: number): string {
-  const tsp = ml / 4.93;
-  if (ml === 0) return '0';
-  if (tsp < 0.01) return '<0.01';
-  return tsp.toFixed(2);
-}
-
 function renderScore() {
   const total = state.session.ml + liveMl;
   scoreMlEl.textContent = formatMl(total);
   scoreDropsEl.textContent = String(state.session.drops + landed);
   scorePromptsEl.textContent = String(state.session.prompts);
   scorePromptWord.textContent = state.session.prompts === 1 ? 'prompt' : 'prompts';
-  sessCompareEl.textContent = `≈ ${teaspooons(total)} teaspoons gulped`;
   finishBtn.disabled = state.pouring || state.session.prompts === 0;
 }
 
@@ -468,7 +475,7 @@ function spawnDrop(who: Who, est: Estimate, run: number) {
   let dur: number;
   if (small) {
     const dir = p1.x < p0.x ? -1 : 1;
-    const spread = 32;
+    const spread = 40;
     c = {
       x: (p0.x + p1.x) / 2 + dir * (spread * 0.4 + Math.random() * spread),
       y: p0.y + (p1.y - p0.y) * (0.08 + Math.random() * 0.18),
@@ -573,7 +580,7 @@ function scrollToBottom(behavior: ScrollBehavior = 'smooth') {
 
 function autoGrow() {
   input.style.height = 'auto';
-  const max = 132;
+  const max = isCompact() ? 96 : 132;
   const next = Math.min(input.scrollHeight, max);
   input.style.height = `${next}px`;
   input.style.overflowY = input.scrollHeight > max ? 'auto' : 'hidden';
@@ -586,6 +593,7 @@ function addUserMessage(text: string, id: number) {
   const bubble = document.createElement('div');
   bubble.className = 'user-bubble';
   bubble.textContent = text;
+  bubble.title = text;
   row.append(bubble);
   messagesEl.append(row);
 }

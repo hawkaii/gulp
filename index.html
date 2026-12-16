@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>GULP — a water meter for AI prompts</title>
     <meta
       name="description"
@@ -27,6 +27,17 @@
       <div class="header-brand">
         <a class="brand" href="/" aria-label="Gulp home">GULP<span class="brand-dot">.</span></a>
         <span class="chat-title" id="chat-title">New chat</span>
+        <p class="header-source" id="data-source">
+          <span class="source-prefix">numbers: </span>
+          <a
+            href="https://openai.com/index/how-much-water-and-electricity-does-ai-use/"
+            target="_blank"
+            rel="noopener"
+            >OpenAI Jul 2026</a
+          >
+          <span class="dot">·</span>
+          <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>
+        </p>
       </div>
 
       <div class="scoreboard" id="scoreboard">
@@ -56,8 +67,16 @@
       </div>
 
       <div class="header-actions">
+        <div class="header-quick">
+          <button class="reset-btn header-reset" id="reset" type="button" aria-label="Clear session">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2" />
+            </svg>
+            <span class="reset-label">clear session</span>
+          </button>
+          <button class="sound" id="sound" type="button" aria-pressed="true">sound: on</button>
+        </div>
         <button class="finish-btn" id="finish-btn" type="button" disabled>finish &amp; bill</button>
-        <button class="sound" id="sound" type="button" aria-pressed="true">sound: on</button>
       </div>
     </header>
 
@@ -190,7 +209,7 @@
           <img class="critter-stage stage-2" src="/art/sam-2.webp" alt="" aria-hidden="true" />
           <span class="mouth-anchor" aria-hidden="true"></span>
         </div>
-        <figcaption><span class="hand-arrow" aria-hidden="true">↳</span> Ram Altman · gulps first</figcaption>
+        <figcaption><span class="hand-arrow" aria-hidden="true">↳</span> Ram Altman<span class="cap-extra"> · gulps first</span></figcaption>
       </figure>
 
       <figure class="critter dario" id="dario" data-who="dario">
@@ -206,7 +225,7 @@
           <img class="critter-stage stage-2" src="/art/dario-2.webp" alt="" aria-hidden="true" />
           <span class="mouth-anchor" aria-hidden="true"></span>
         </div>
-        <figcaption><span class="hand-arrow" aria-hidden="true">↳</span> Dario · gulps second</figcaption>
+        <figcaption><span class="hand-arrow" aria-hidden="true">↳</span> Dario<span class="cap-extra"> · gulps second</span></figcaption>
       </figure>
     </div>
 
@@ -266,20 +285,12 @@
     </div>
 
     <footer class="footer">
-      <div class="footer-mid" id="sess-compare">≈ 0 teaspoons gulped</div>
-      <button class="reset-btn" id="reset" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2" />
-        </svg>
-        clear session
-      </button>
-      <div class="footer-right">
-        numbers: OpenAI, Jul 2026 ·
-        <a href="https://openai.com/index/how-much-water-and-electricity-does-ai-use/" target="_blank" rel="noopener"
-          >study</a
-        >
-        · models: models.dev · not a real product
-      </div>
+      <a class="footer-credit" href="https://gradientdescent.wiki/" target="_blank" rel="noopener">
+        <img class="footer-mark" src="/brand/gd-mark.png" alt="" width="18" height="16" />
+        <span>made by <strong>@gradientdescent</strong></span>
+      </a>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <a class="footer-faq" href="/faq/">FAQ</a>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>

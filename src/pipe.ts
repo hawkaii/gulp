@@ -177,6 +177,10 @@ function buildPipe(svg: SVGSVGElement, from: Point, nozzle: Point, dir: number):
 }
 
 export function renderPipes(svg: SVGSVGElement): void {
+  if (window.matchMedia('(max-width: 899px), (max-height: 620px)').matches) {
+    svg.replaceChildren();
+    return;
+  }
   const spout = document.querySelector<HTMLElement>('#spout');
   if (!spout) return;
 
