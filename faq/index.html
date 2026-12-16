@@ -117,8 +117,10 @@
           <h2><span class="q-tag">Q</span>What does “finish &amp; bill” show?</h2>
           <p>
             The session receipt: total water, electricity, CO₂, on-site water, drops, prompts, active tokens,
-            one row per prompt, and a 250 mL glass that fills with the session's water and shows the glass
-            count. The teaspoon and cup comparison lives in the bill too.
+            and a glass wall with one small glass per full 250 mL glass, a partial last glass and a big glass
+            count. The token grid, prompt rows and leaderboard status sit behind <strong>show full
+            details</strong>. Share on X, copy link and native share are in the bill. The teaspoon and cup
+            comparison lives there too.
           </p>
         </section>
 
@@ -150,8 +152,8 @@
           <p>
             Gulp has one small backend on Cloudflare: the leaderboard and the shareable session links. A
             leaderboard post sends only your X username or an anonymous browser id, the session millilitres
-            and the prompt count. A
-            share link, from an agent upload or from the bill's share buttons, stores token totals,
+            and the prompt count. A share link, from an agent upload or from the bill's share buttons, stores
+            token totals,
             per-prompt token counts and prompt text for the simulation. It does not store assistant replies,
             tool output or file attachments. Toy prompts stay in the open browser tab unless you share the
             bill, and vanish when you clear the session or reload. Your X username is kept in this browser's
@@ -169,8 +171,21 @@
             per-prompt token counts and user prompt text. It prints a link like
             <code>https://gulp.gradientdescent.wiki/s/ab12cd34</code> that opens Gulp in replay mode: the real
             prompt text is added to the chat one by one at about a one-second delay, and the real per-prompt
-            token counts drive the water, drops, belly growth and blasts. Tool output, assistant replies,
-            file attachments and the rest of the transcript stay on your machine.
+            token counts drive the water, drops, belly growth and blasts. If a session switches models, Gulp
+            shows the model used for most messages. Tool output, assistant replies, file attachments and the
+            rest of the transcript stay on your machine.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>What do the replay buttons do?</h2>
+          <p>
+            The replay bar shows provider and model logos plus progress. <strong>2×</strong> doubles replay
+            speed, <strong>finish</strong> jumps to the end and fills all remaining prompt slips, and
+            <strong>receipt</strong> opens the full water bill. Long sessions can trigger thousands of belly
+            blasts, so <strong>finish</strong> and <strong>receipt</strong> are the quick way to the end.
+            Browsers block autoplay audio until you interact with the page, so tap or click once to unlock
+            sound. The header sound button still turns sound on and off.
           </p>
         </section>
 
@@ -193,7 +208,8 @@
           <p>
             Yes. Use the green <strong>import sessions</strong> card in the chat. Drop export files or paste an
             <code>opencode export</code> JSON. Gulp reads them in your browser only and nothing is uploaded.
-            It totals the tokens and thinking, then estimates water, power and CO₂.
+            It totals the tokens and thinking, then estimates water, power and CO₂. Browser import is
+            report-only: it does not post to the leaderboard or create a share link.
           </p>
         </section>
 
@@ -229,8 +245,9 @@
           <p>
             Gulp is made by
             <a href="https://gradientdescent.wiki/" target="_blank" rel="noopener">Gradient Descent</a>.
-            Data credits: OpenAI study, models.dev (MIT), gpt-tokenizer and the font authors. It is a parody.
-            Not affiliated with OpenAI, Anthropic, Google, or the people caricatured.
+            Data credits: OpenAI study, models.dev (MIT), gpt-tokenizer and the font authors. Provider and
+            model logos are simple stylised marks, not official brand assets. It is a parody. Not affiliated
+            with OpenAI, Anthropic, Google, or the people caricatured.
           </p>
         </section>
       </div>
