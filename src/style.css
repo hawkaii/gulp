@@ -1173,30 +1173,31 @@ h1 {
   position: relative;
   width: 100%;
   transform-origin: 50% 100%;
-  scale: calc(1 + var(--belly) * 0.045);
+  scale: calc(1 + var(--belly) * 0.05);
   animation: idleBreathe 4.6s ease-in-out infinite;
 }
 
 .belly {
   position: absolute;
-  left: var(--bx, 53%);
-  top: var(--by, 77%);
-  width: var(--bw, 33%);
-  height: var(--bh, 29%);
+  left: var(--bx, 50%);
+  top: var(--by, 72%);
+  width: var(--bw, 58%);
+  height: var(--bh, 46%);
   z-index: 2;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  border-radius: 50% 50% 47% 47% / 42% 42% 58% 58%;
   background:
-    radial-gradient(circle at 66% 72%, rgba(255, 255, 255, 0.2) 0 4%, rgba(255, 255, 255, 0) 13%),
-    radial-gradient(circle at 73% 55%, rgba(255, 255, 255, 0.16) 0 3%, rgba(255, 255, 255, 0) 10%),
-    radial-gradient(circle at 26% 30%, rgba(190, 233, 247, 0.55) 0 12%, rgba(190, 233, 247, 0) 34%),
-    linear-gradient(160deg, #7cc4dd 0%, #3b8fbd 45%, #2f7fa8 100%);
+    radial-gradient(ellipse 40% 30% at 33% 20%, rgba(255, 255, 255, 0.28) 0 30%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 100% 62% at 50% 96%, #e2a078 0 24%, rgba(226, 160, 120, 0) 100%),
+    radial-gradient(ellipse 120% 90% at 50% 44%, #f8c9a4 0 30%, rgba(248, 201, 164, 0) 100%),
+    linear-gradient(180deg, rgba(21, 21, 21, 0.12) 0%, rgba(21, 21, 21, 0) 20%),
+    var(--skin, #f4b98f);
   box-shadow:
-    inset -5px -7px 0 rgba(21, 21, 21, 0.14),
-    inset 4px 5px 0 rgba(255, 255, 255, 0.16);
-  transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
-  transform-origin: 50% 65%;
-  opacity: clamp(0, calc(var(--belly) * 4), 1);
+    inset -8px -6px 0 rgba(21, 21, 21, 0.07),
+    inset 3px 4px 0 rgba(255, 255, 255, 0.16);
+  transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
+  transform-origin: 50% 0;
+  opacity: clamp(0, calc((var(--belly) - 0.12) * 5), 1);
   transition:
     transform 0.34s ease,
     opacity 0.3s ease;
@@ -1207,38 +1208,34 @@ h1 {
 .belly::before {
   content: '';
   position: absolute;
-  left: 20%;
-  top: 15%;
-  width: 21%;
-  height: 15%;
+  left: 53%;
+  top: 57%;
+  width: 10%;
+  height: 13%;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-  transform: rotate(-18deg);
+  border: 1.8px solid rgba(21, 21, 21, 0.6);
+  border-top-color: transparent;
+  border-left-color: transparent;
+  transform: rotate(-12deg);
 }
 
 .belly::after {
   content: '';
   position: absolute;
-  left: 20%;
-  right: 20%;
-  bottom: 18%;
-  height: 2px;
+  left: 16%;
+  right: 16%;
+  bottom: 8%;
+  height: 15%;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.38);
+  background: radial-gradient(ellipse at 50% 100%, rgba(21, 21, 21, 0.1), rgba(21, 21, 21, 0) 70%);
 }
 
 .sam .belly {
-  --bx: 53%;
-  --by: 77%;
-  --bw: 33%;
-  --bh: 29%;
+  --skin: #f4b98f;
 }
 
 .dario .belly {
-  --bx: 52.5%;
-  --by: 78%;
-  --bw: 34%;
-  --bh: 29%;
+  --skin: #f5b689;
 }
 
 .critters.belly-full .belly {
@@ -1933,29 +1930,29 @@ figcaption {
 
 @keyframes bellyKick {
   0% {
-    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
+    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
   }
   38% {
-    transform: translate(-50%, -53%) scale(calc(0.34 + var(--belly) * 1.14));
+    transform: translate(-50%, -2%) scale(calc(0.2 + var(--belly) * 0.94));
   }
   70% {
-    transform: translate(-50%, -49%) scale(calc(0.23 + var(--belly) * 1.01));
+    transform: translate(-50%, 1%) scale(calc(0.12 + var(--belly) * 0.84));
   }
   100% {
-    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
+    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
   }
 }
 
 @keyframes bellyShake {
   0%,
   100% {
-    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03)) rotate(0deg);
+    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86)) rotate(0deg);
   }
   30% {
-    transform: translate(-52%, -49%) scale(calc(0.28 + var(--belly) * 1.06)) rotate(-3deg);
+    transform: translate(-52%, -1%) scale(calc(0.17 + var(--belly) * 0.9)) rotate(-2deg);
   }
   70% {
-    transform: translate(-48%, -51%) scale(calc(0.28 + var(--belly) * 1.06)) rotate(3deg);
+    transform: translate(-48%, 1%) scale(calc(0.17 + var(--belly) * 0.9)) rotate(2deg);
   }
 }
 

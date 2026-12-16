@@ -8,7 +8,7 @@ A parody chat toy: type an AI prompt, watch the model estimate its water bill, a
 - **One compact slip per prompt.** No full receipt in the chat.
 - **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
 - **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
-- **Belly balloons.** Ram and Dario fill with the water since the last blast. At 30 mL their bellies are full, they burp out water and fly around the page as bouncing balloons. Click a flying character to kick it.
+- **Belly balloons.** Ram and Dario fill with the water since the last blast. Their shirts ride up over a growing cartoon belly with a navel. At 30 mL the bellies are full, they burp out water and fly around the page as bouncing balloons. Click a flying character to kick it.
 - **Model picker.** GPT-6.3 Astra is the default. GPT-6.1 Terra, GPT-6 Luna, Claude Fable/Opus/Sonnet, Gemini 4 Neon/Hydrogen are included. Effort can be `auto`, or each model's supported reasoning level.
 - **Model data** comes from a local snapshot of [models.dev](https://models.dev) (MIT). Prices are USD per 1M tokens.
 - **Task-size estimate.** A quick question, code task, research job or full website build get very different bills. Image and video requests add a rough media cost.

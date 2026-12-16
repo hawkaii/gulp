@@ -76,7 +76,7 @@ export function launchFlight(callbacks: FlightCallbacks): FlightController {
       el,
       art,
       who: el.id,
-      radius: rect.width * 0.34,
+      radius: rect.width * 0.46,
       halfW: rect.width / 2,
       halfH: rect.height / 2,
       base: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
