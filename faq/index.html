@@ -149,7 +149,8 @@
           <h2><span class="q-tag">Q</span>Do you send or store my prompts?</h2>
           <p>
             Gulp has one small backend on Cloudflare: the leaderboard and the shareable session links. A
-            leaderboard post sends only your X username, the session millilitres and the prompt count. A
+            leaderboard post sends only your X username or an anonymous browser id, the session millilitres
+            and the prompt count. A
             share link, from an agent upload or from the bill's share buttons, stores token totals,
             per-prompt token counts and prompt text for the simulation. It does not store assistant replies,
             tool output or file attachments. Toy prompts stay in the open browser tab unless you share the
@@ -177,11 +178,13 @@
           <h2><span class="q-tag">Q</span>How does the leaderboard work?</h2>
           <p>
             Open <a href="/leaderboard/">the Wall of Thirst</a>. The game: drink as much water as you can in
-            one session. On your first visit, Gulp opens the username form right away. You can skip it and
-            add it later in the finish bill. It remembers your choice in this browser. Click your
-            <code>@handle</code> pill in the header to change it later. When the pour ends, press <strong>finish &amp; bill</strong> and post
-            the score. One best score is kept per handle. Ranks are by millilitres; ties go to whoever got
-            there first. The top 10 get a shout-out and a link to their X profile.
+            one session. On your first visit, Gulp opens the username form right away. You can skip it; Gulp
+            then shows an <strong>anonymous</strong> pill with an anonymous logo. It remembers your choice in
+            this browser. Click the pill in the header to change it later. When the pour ends, press
+            <strong>finish &amp; bill</strong> and Gulp posts the score automatically. With a username it posts
+            under your <code>@handle</code>. Without one it posts as <strong>Anonymous</strong> with the
+            anonymous logo. One best score is kept per handle or browser. Ranks are by millilitres; ties go to
+            whoever got there first. The top 10 get a shout-out and a link to their X profile.
           </p>
         </section>
 

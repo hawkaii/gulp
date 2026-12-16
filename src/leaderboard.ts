@@ -7,10 +7,12 @@ import '@fontsource/fraunces/600-italic.css';
 import '@fontsource/fraunces/700-italic.css';
 import '@fontsource/caveat/600.css';
 import './leaderboard.css';
+import { anonLogoSvg } from './logos';
 
 type Entry = {
   rank: number;
   handle: string;
+  anonymous?: boolean;
   ml: number;
   prompts: number;
   updatedAt: string;
@@ -41,6 +43,16 @@ function formatMl(ml: number): string {
   return ml.toFixed(2);
 }
 
+function whoLabel(entry: Entry, cls: string): HTMLElement {
+  if (entry.anonymous) {
+    const span = document.createElement('span');
+    span.className = `${cls} is-anon`;
+    span.innerHTML = `${anonLogoSvg()}<span>Anonymous</span>`;
+    return span;
+  }
+  return xLink(entry.handle, cls);
+}
+
 function xLink(handle: string, cls: string): HTMLAnchorElement {
   const a = document.createElement('a');
   a.className = cls;
@@ -59,7 +71,7 @@ function podiumCard(entry: Entry): HTMLElement {
   badge.className = 'podium-rank';
   badge.textContent = `#${entry.rank}`;
 
-  const handle = xLink(entry.handle, 'podium-handle');
+  const handle = whoLabel(entry, 'podium-handle');
   const ml = document.createElement('div');
   ml.className = 'podium-ml';
   ml.textContent = `${formatMl(entry.ml)} mL`;
@@ -81,7 +93,7 @@ function rowItem(entry: Entry, compact = false): HTMLLIElement {
 
   const who = document.createElement('span');
   who.className = 'board-who';
-  who.append(xLink(entry.handle, 'board-handle'));
+  who.append(whoLabel(entry, 'board-handle'));
   if (!compact && entry.rank <= 10) {
     const tag = document.createElement('span');
     tag.className = 'board-shout';

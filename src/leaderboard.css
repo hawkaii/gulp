@@ -267,6 +267,25 @@ summary:focus-visible {
   background: rgba(21, 21, 21, 0.08);
 }
 
+.podium-handle.is-anon,
+.board-handle.is-anon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.podium-handle.is-anon:hover,
+.board-handle.is-anon:hover {
+  background: transparent;
+}
+
+.podium-handle .logo-svg,
+.board-handle .logo-svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
 .podium-ml {
   margin-top: 8px;
   font-family: var(--font-display);

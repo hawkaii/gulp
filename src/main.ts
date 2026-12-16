@@ -29,7 +29,7 @@ import {
   sumEvents,
   type ParsedSession,
 } from './session-parse';
-import { modelLogoSvg, providerLogoSvg } from './logos';
+import { anonLogoSvg, modelLogoSvg, providerLogoSvg } from './logos';
 import {
   DEFAULT_MODEL_ID,
   MODELS,
@@ -155,10 +155,8 @@ const replayProgress = $<HTMLElement>('#replay-progress');
 const replaySpeedBtn = $<HTMLButtonElement>('#replay-speed');
 const replayFinishBtn = $<HTMLButtonElement>('#replay-finish');
 const replayReceiptBtn = $<HTMLButtonElement>('#replay-receipt');
-const leagueForm = $<HTMLFormElement>('#league-form');
-const leagueHandle = $<HTMLInputElement>('#league-handle');
-const leagueSubmit = $<HTMLButtonElement>('#league-submit');
 const leagueMsg = $<HTMLElement>('#league-msg');
+const leagueChangeBtn = $<HTMLButtonElement>('#league-change');
 
 type ReplayEvent = {
   freshInput: number;
@@ -1038,9 +1036,8 @@ function storeSkipped() {
 }
 
 lastHandle = loadStoredHandle();
-if (lastHandle) leagueHandle.value = lastHandle;
 
-let topEntry: { handle: string; ml: number } | null = null;
+let topEntry: { handle: string; ml: number; anonymous: boolean } | null = null;
 
 function wallMl(ml: number): string {
   if (ml < 0.1) return `${ml.toFixed(3)} mL`;
@@ -1061,13 +1058,25 @@ function buildAgentPrompt(): string {
 
 function renderHeaderWall() {
   const hasYou = Boolean(lastHandle);
-  wallYou.hidden = !hasYou;
-  wallSep.hidden = !hasYou || !topEntry;
-  if (hasYou) wallYou.textContent = `@${lastHandle}`;
-  wallTop.textContent = topEntry
-    ? `#1 @${topEntry.handle} · ${wallMl(topEntry.ml)}`
-    : 'wall of thirst';
-  headerWall.hidden = !hasYou && !topEntry;
+  wallYou.hidden = false;
+  wallYou.classList.toggle('is-anon', !hasYou);
+  if (hasYou) {
+    wallYou.textContent = `@${lastHandle}`;
+    wallYou.title = 'Change your X username';
+  } else {
+    wallYou.innerHTML = `${anonLogoSvg()}<span>anonymous</span>`;
+    wallYou.title = 'Add your X username';
+  }
+  wallSep.hidden = !topEntry;
+  if (topEntry) {
+    const score = wallMl(topEntry.ml);
+    wallTop.innerHTML = topEntry.anonymous
+      ? `${anonLogoSvg()}<span>#1 Anonymous · ${escapeHtml(score)}</span>`
+      : `#1 @${escapeHtml(topEntry.handle)} · ${escapeHtml(score)}`;
+  } else {
+    wallTop.textContent = 'wall of thirst';
+  }
+  headerWall.hidden = false;
 }
 
 async function refreshHeaderTop() {
@@ -1075,10 +1084,10 @@ async function refreshHeaderTop() {
     const res = await fetch('/api/leaderboard', { cache: 'no-store' });
     if (!res.ok) throw new Error('bad response');
     const data = (await res.json()) as {
-      entries?: Array<{ handle: string; ml: number }>;
+      entries?: Array<{ handle: string; ml: number; anonymous?: boolean }>;
     };
     const first = data.entries?.[0];
-    topEntry = first ? { handle: first.handle, ml: first.ml } : null;
+    topEntry = first ? { handle: first.handle, ml: first.ml, anonymous: Boolean(first.anonymous) } : null;
   } catch {
     topEntry = null;
   }
@@ -1105,10 +1114,15 @@ function saveHandleFromModal() {
     return;
   }
   lastHandle = handle;
-  leagueHandle.value = handle;
   storeHandle(handle);
   renderHeaderWall();
   closeHandleModal();
+  if (!billModal.hidden && state.session.prompts > 0 && !state.pouring) {
+    lastPostedKey = '';
+    if (postingScoreKey) postingScoreKey = '';
+    leagueChangeBtn.textContent = 'change username';
+    void autoPostScore();
+  }
 }
 
 function skipHandleModal() {
@@ -1127,64 +1141,83 @@ handleModal.addEventListener('click', (event) => {
 });
 wallYou.addEventListener('click', openHandleModal);
 
-function setLeagueMsg(text: string, tone: 'idle' | 'ok' | 'err' = 'idle') {
-  leagueMsg.textContent = text;
+const ANON_ID_KEY = 'gulp.anonId';
+let memoryAnonId = '';
+let lastPostedKey = '';
+let postingScoreKey = '';
+
+function setLeagueMsg(text: string, tone: 'idle' | 'ok' | 'err' = 'idle', anonymous = false) {
+  if (anonymous && text) {
+    leagueMsg.innerHTML = `${anonLogoSvg()}<span>${escapeHtml(text)}</span>`;
+  } else {
+    leagueMsg.textContent = text;
+  }
   leagueMsg.dataset.tone = tone;
 }
 
-async function postScore() {
-  const handle = leagueHandle.value.trim().replace(/^@+/, '');
-  if (!HANDLE_RE.test(handle)) {
-    setLeagueMsg('Use 2–15 letters, numbers or _ for your X username.', 'err');
-    leagueHandle.focus();
-    return;
+function getAnonId(): string {
+  try {
+    let id = window.localStorage.getItem(ANON_ID_KEY) ?? '';
+    if (!/^[a-z0-9]{8,24}$/.test(id)) {
+      const bytes = new Uint8Array(7);
+      if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      id = Array.from(bytes)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      window.localStorage.setItem(ANON_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    if (!memoryAnonId) {
+      memoryAnonId = Math.random().toString(16).slice(2, 16).padEnd(8, '0').slice(0, 14);
+    }
+    return memoryAnonId;
   }
-  if (state.session.prompts === 0) return;
+}
 
-  leagueSubmit.disabled = true;
-  leagueSubmit.textContent = 'posting…';
-  setLeagueMsg('Posting your score…');
+async function autoPostScore() {
+  if (state.session.prompts === 0) return;
+  const anonymous = !lastHandle;
+  const ml = Math.round(state.session.ml * 100) / 100;
+  const sig = `${anonymous ? 'anon' : lastHandle}|${ml}|${state.session.prompts}`;
+  if (sig === lastPostedKey || sig === postingScoreKey) return;
+  postingScoreKey = sig;
+  setLeagueMsg(anonymous ? 'Posting your score anonymously…' : `Posting your score as @${lastHandle}…`, 'idle', anonymous);
 
   try {
+    const payload = anonymous
+      ? { anonymous: true, anonId: getAnonId(), ml, prompts: state.session.prompts }
+      : { handle: lastHandle, ml, prompts: state.session.prompts };
     const res = await fetch('/api/leaderboard', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        handle,
-        ml: Math.round(state.session.ml * 100) / 100,
-        prompts: state.session.prompts,
-      }),
+      body: JSON.stringify(payload),
     });
     const data = (await res.json().catch(() => null)) as
       | { rank?: number; top10?: boolean; error?: string }
       | null;
     if (!res.ok || !data || typeof data.rank !== 'number') {
-      setLeagueMsg(data?.error ?? 'Could not reach the wall. Try again.', 'err');
+      lastPostedKey = '';
+      setLeagueMsg(data?.error ?? 'Could not reach the wall. Try again.', 'err', anonymous);
       return;
     }
-    lastHandle = handle;
-    leagueHandle.value = handle;
-    storeHandle(handle);
+    lastPostedKey = sig;
     renderHeaderWall();
     void refreshHeaderTop();
-    setLeagueMsg(
-      data.top10
-        ? `#${data.rank} on the wall. Top 10 shout-out!`
-        : `#${data.rank} on the wall. Drink more to climb.`,
-      'ok',
-    );
+    const text = anonymous
+      ? `#${data.rank} on the wall as anonymous.${data.top10 ? ' Top 10!' : ' Drink more to climb.'}`
+      : `#${data.rank} on the wall as @${lastHandle}.${data.top10 ? ' Top 10 shout-out!' : ' Drink more to climb.'}`;
+    setLeagueMsg(text, 'ok', anonymous);
   } catch {
-    setLeagueMsg('Could not reach the wall. Check your connection.', 'err');
+    lastPostedKey = '';
+    setLeagueMsg('Could not reach the wall. Check your connection.', 'err', anonymous);
   } finally {
-    leagueSubmit.disabled = false;
-    leagueSubmit.textContent = 'post score';
+    if (postingScoreKey === sig) postingScoreKey = '';
   }
 }
 
-leagueForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  void postScore();
-});
+leagueChangeBtn.addEventListener('click', openHandleModal);
 
 type BillShare = { link: string; text: string };
 
@@ -1197,6 +1230,7 @@ const MAX_GLASS_ICONS = 600;
 function invalidateBillShare() {
   billShare = null;
   billSharePromise = null;
+  lastPostedKey = '';
 }
 
 function formatGlassesCount(glasses: number): string {
@@ -1336,10 +1370,8 @@ function renderGlassWall(ml: number) {
 function openBill() {
   if (state.session.prompts === 0 || state.pouring) return;
 
-  leagueSubmit.disabled = false;
-  leagueSubmit.textContent = 'post score';
-  if (!leagueHandle.value && lastHandle) leagueHandle.value = lastHandle;
-  setLeagueMsg('Post your session total. One best score per X username.');
+  leagueChangeBtn.textContent = lastHandle ? 'change username' : 'add username';
+  setLeagueMsg('Posting your score…');
 
   billTotalEl.textContent = formatMl(state.session.ml);
   billCompareEl.textContent = compareWater(state.session.ml);
@@ -1399,6 +1431,7 @@ function openBill() {
 
   billModal.hidden = false;
   billClose.focus();
+  void autoPostScore();
 }
 
 billDetailsToggle.addEventListener('click', () => {

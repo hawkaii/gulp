@@ -34,6 +34,7 @@ export interface Env {
 }
 
 const HANDLE_RE = /^[A-Za-z0-9_]{2,15}$/;
+const ANON_ID_RE = /^[a-z0-9]{8,24}$/;
 const MAX_ML = 200_000;
 const MAX_PROMPTS = 500;
 const RATE_LIMIT = 20;
@@ -81,6 +82,7 @@ type ScoreRow = {
 type Entry = {
   rank: number;
   handle: string;
+  anonymous: boolean;
   ml: number;
   prompts: number;
   updatedAt: string;
@@ -464,6 +466,7 @@ async function handleGet(request: Request, env: Env, url: URL): Promise<Response
   const entries: Entry[] = (results ?? []).map((row, index) => ({
     rank: index + 1,
     handle: row.display,
+    anonymous: row.handle.startsWith('anon_'),
     ml: row.ml,
     prompts: row.prompts,
     updatedAt: row.updated_at,
@@ -484,6 +487,7 @@ async function handleGet(request: Request, env: Env, url: URL): Promise<Response
         you = {
           rank,
           handle: row.display,
+          anonymous: row.handle.startsWith('anon_'),
           ml: row.ml,
           prompts: row.prompts,
           updatedAt: row.updated_at,
@@ -497,16 +501,31 @@ async function handleGet(request: Request, env: Env, url: URL): Promise<Response
 }
 
 async function handlePost(request: Request, env: Env): Promise<Response> {
-  let body: { handle?: unknown; ml?: unknown; prompts?: unknown };
+  let body: { handle?: unknown; anonymous?: unknown; anonId?: unknown; ml?: unknown; prompts?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return json({ error: 'bad json' }, 400);
   }
 
-  const cleaned = cleanHandle(body.handle);
-  if (!cleaned) {
-    return json({ error: 'Use 2-15 letters, numbers or _ for your X username.' }, 400);
+  let key = '';
+  let display = '';
+  let anonymous = false;
+  if (body.anonymous === true) {
+    const anonId = typeof body.anonId === 'string' ? body.anonId.trim() : '';
+    if (!ANON_ID_RE.test(anonId)) {
+      return json({ error: 'Invalid anonymous id.' }, 400);
+    }
+    key = `anon_${anonId}`;
+    display = 'Anonymous';
+    anonymous = true;
+  } else {
+    const cleaned = cleanHandle(body.handle);
+    if (!cleaned) {
+      return json({ error: 'Use 2-15 letters, numbers or _ for your X username.' }, 400);
+    }
+    key = cleaned.key;
+    display = cleaned.display;
   }
 
   const ml = typeof body.ml === 'number' ? Math.round(body.ml * 100) / 100 : NaN;
@@ -547,13 +566,13 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
        updated_at = excluded.updated_at
      WHERE excluded.ml > scores.ml`,
   )
-    .bind(cleaned.key, cleaned.display, ml, prompts, stamp)
+    .bind(key, display, ml, prompts, stamp)
     .run();
 
   const row = await env.DB.prepare(
     'SELECT handle, display, ml, prompts, updated_at FROM scores WHERE handle = ?1',
   )
-    .bind(cleaned.key)
+    .bind(key)
     .first<ScoreRow>();
   if (!row) return json({ error: 'Score not saved.' }, 500);
 
@@ -564,6 +583,7 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
     entry: {
       rank,
       handle: row.display,
+      anonymous,
       ml: row.ml,
       prompts: row.prompts,
       updatedAt: row.updated_at,

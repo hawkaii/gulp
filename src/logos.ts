@@ -36,10 +36,19 @@ const gulpLogo = () =>
     '<path d="M12 2.5c0 0-8 8.7-8 13.5a8 8 0 0 0 16 0c0-4.8-8-13.5-8-13.5z" fill="#2f7fa8" stroke="#151515" stroke-width="1.7"/><ellipse cx="9.5" cy="14" rx="1.8" ry="2.8" fill="#bfe8f7" opacity="0.7"/>',
   );
 
+const anonLogo = () =>
+  wrap(
+    '<circle cx="12" cy="8.2" r="4.2" fill="#cfe4ee" stroke="#151515" stroke-width="1.8"/><path d="M3.5 21c0-4.6 3.8-8.2 8.5-8.2s8.5 3.6 8.5 8.2" fill="#2f7fa8" stroke="#151515" stroke-width="1.8" stroke-linecap="round"/>',
+  );
+
 const genericLogo = () =>
   wrap(
     '<circle cx="12" cy="12" r="8" fill="#cfe4ee" stroke="#151515" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="#2f7fa8"/>',
   );
+
+export function anonLogoSvg(): string {
+  return anonLogo();
+}
 
 export function providerLogoSvg(provider: string): string {
   if (provider === 'claude-code') return claudeLogo();

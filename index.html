@@ -345,23 +345,13 @@
               <span class="league-title">wall of thirst</span>
               <span class="league-goal">top 10 get a shout-out</span>
             </div>
-            <form class="league-form" id="league-form" autocomplete="off" novalidate>
-              <label class="sr-only" for="league-handle">Your X username</label>
-              <span class="league-at" aria-hidden="true">@</span>
-              <input
-                id="league-handle"
-                name="handle"
-                type="text"
-                maxlength="15"
-                placeholder="yourhandle"
-                spellcheck="false"
-                autocapitalize="off"
-                autocorrect="off"
-              />
-              <button class="league-submit" id="league-submit" type="submit">post score</button>
-            </form>
             <p class="league-msg" id="league-msg" role="status" aria-live="polite"></p>
-            <a class="league-link" href="/leaderboard/">see the leaderboard →</a>
+            <div class="league-actions">
+              <button class="ghost-btn league-change" id="league-change" type="button">
+                change username
+              </button>
+              <a class="league-link" href="/leaderboard/">see the leaderboard →</a>
+            </div>
           </div>
         </div>
 
