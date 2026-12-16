@@ -29,7 +29,7 @@ const CO2_PER_TOKEN = ANCHOR.co2G / ANCHOR.tokens;
 const GRID_ML_PER_WH = ANCHOR.gridMl / ANCHOR.wh;
 const CO2_PER_WH = ANCHOR.co2G / ANCHOR.wh;
 
-export type TaskKind = 'quick' | 'explain' | 'creative' | 'code' | 'research' | 'agentic';
+export type TaskKind = 'quick' | 'explain' | 'creative' | 'code' | 'research' | 'build' | 'agentic';
 
 type TaskProfile = {
   label: string;
@@ -81,23 +81,32 @@ const PROFILES: Record<TaskKind, TaskProfile> = {
     freshPerStep: 700,
     autoEffort: 'high',
   },
+  build: {
+    label: 'site build',
+    answer: 1400,
+    thinking: 900,
+    steps: 3,
+    freshPerStep: 500,
+    autoEffort: 'medium',
+  },
   agentic: {
     label: 'build job',
-    answer: 4800,
-    thinking: 7500,
-    steps: 16,
-    freshPerStep: 900,
+    answer: 2500,
+    thinking: 3500,
+    steps: 10,
+    freshPerStep: 600,
     autoEffort: 'high',
   },
 };
 
-const EFFORT_SCALE: Record<Effort, { answer: number; thinking: number; steps: number }> = {
-  none: { answer: 0.5, thinking: 0, steps: 0.5 },
-  low: { answer: 0.6, thinking: 0.25, steps: 0.6 },
-  medium: { answer: 1, thinking: 1, steps: 1 },
-  high: { answer: 1.8, thinking: 1.8, steps: 1.4 },
-  xhigh: { answer: 2.5, thinking: 2.5, steps: 1.8 },
-  max: { answer: 5.6, thinking: 5.6, steps: 2.6 },
+/** Effort changes how much the model thinks and writes, not how many steps the job takes. */
+const EFFORT_SCALE: Record<Effort, { answer: number; thinking: number }> = {
+  none: { answer: 0.5, thinking: 0 },
+  low: { answer: 0.6, thinking: 0.25 },
+  medium: { answer: 1, thinking: 1 },
+  high: { answer: 1.8, thinking: 1.8 },
+  xhigh: { answer: 2.5, thinking: 2.5 },
+  max: { answer: 5.6, thinking: 5.6 },
 };
 
 const EFFORT_RANK: Record<Effort, number> = {
@@ -156,8 +165,14 @@ export function classifyTask(prompt: string): TaskKind {
   const artifact =
     /\b(website|web ?app|web ?site|site|landing page|game|video game|app|application|dashboard|chrome extension|extension|clone|full[- ]?stack|platform|web tool|tool)\b/;
   const heavy = /\b(refactor|debug|deploy|migrate|rewrite|integrate|port)\b/;
+  const complexity =
+    /\b(auth|authentication|login|sign[- ]?up|sign[- ]?in|database|postgres|sql|backend|api|endpoint|tests?|testing|payments?|stripe|realtime|websocket|multi[- ]?page|admin|cms|upload|search|full[- ]?stack|integrat\w*)\b/g;
 
-  if ((buildVerb.test(t) && artifact.test(t)) || heavy.test(t)) return 'agentic';
+  if (heavy.test(t)) return 'agentic';
+  if (buildVerb.test(t) && artifact.test(t)) {
+    const parts = new Set(t.match(complexity) ?? []);
+    return parts.size >= 2 ? 'agentic' : 'build';
+  }
   if (
     /\b(research|compare|comparison|investigate|analy[sz]e|market|sources|cite|survey|scrape|curl|browse|search the web|find out|look up|report on)\b/.test(
       t,
@@ -288,7 +303,7 @@ export function estimatePrompt(
       ? EFFORT_SCALE[effortUsed]
       : effortUsed === 'none'
         ? EFFORT_SCALE.none
-        : { answer: 1, thinking: 0, steps: 1 };
+        : { answer: 1, thinking: 0 };
 
   const typedTokens = countInputTokens(prompt);
   const hiddenTokens = HIDDEN_TOKENS;
@@ -298,7 +313,7 @@ export function estimatePrompt(
       ? Math.round(profile.thinking * (effortUsed === 'none' ? 0 : scale.thinking))
       : 0;
   const answerTokens = Math.max(20, Math.round(profile.answer * scale.answer));
-  const stepCount = Math.max(0, Math.round(profile.steps * (effortUsed === 'none' ? 1 : scale.steps)));
+  const stepCount = profile.steps;
   const freshInputTokens = stepCount * profile.freshPerStep;
   const activeTokens = inputTokens + freshInputTokens + thinkingTokens + answerTokens;
 

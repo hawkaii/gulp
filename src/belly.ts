@@ -1,18 +1,19 @@
 /** Belly fullness is water swallowed since the last balloon blast. */
-export const BELLY_FULL_ML = 30;
+export const BELLY_FULL_ML = 60;
 
 export function bellyFullness(ml: number): number {
   if (ml <= 0) return 0;
   return Math.min(1, Math.log10(1 + ml) / Math.log10(1 + BELLY_FULL_ML));
 }
 
-/** Crossfade weights for the medium (1) and huge (2) belly art. */
+/**
+ * Which belly art to show: [medium, huge]. One stage is fully opaque, never a
+ * half-mixed blend, so the shirt never ghosts through a translucent belly.
+ */
 export function stageOpacities(fullness: number): [number, number] {
-  const ramp = (a: number, b: number) =>
-    Math.min(1, Math.max(0, (fullness - a) / (b - a)));
-  const midIn = ramp(0.3, 0.42);
-  const hugeIn = ramp(0.74, 0.9);
-  return [midIn * (1 - hugeIn), hugeIn];
+  if (fullness >= 0.82) return [0, 1];
+  if (fullness >= 0.36) return [1, 0];
+  return [0, 0];
 }
 
 export function setBelly(critters: HTMLElement, ml: number): number {

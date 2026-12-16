@@ -10,10 +10,10 @@ A parody chat toy: type an AI prompt, watch the model estimate its water bill, a
 - **One compact slip per prompt.** No full receipt in the chat.
 - **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
 - **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
-- **Belly balloons.** Each character has three generated art stages: flat, a round belly, and a huge hippo-sized belly. The shirt rides up as the belly grows. At 30 mL the bellies are full, they burp out water and fly around the page as bouncing balloons. Click a flying character to kick it.
+- **Belly balloons.** Each character has three generated art stages: flat, a round belly, and a huge hippo-sized belly. The shirt rides up as the belly grows. At 60 mL the bellies are full, they burp out water and fly around the page as bouncing balloons. Click a flying character to kick it.
 - **Model picker.** GPT-6.3 Astra is the default. GPT-6.1 Terra, GPT-6 Luna, Claude Fable/Opus/Sonnet, Gemini 4 Neon/Hydrogen are included. Effort can be `auto`, or each model's supported reasoning level.
 - **Model data** comes from a local snapshot of [models.dev](https://models.dev) (MIT). Prices are USD per 1M tokens.
-- **Task-size estimate.** A quick question, code task, research job or full website build get very different bills. Image and video requests add a rough media cost.
+- **Task-size estimate.** A quick question, a plain website request, a code task, a research job or a full multi-part build get different bills. A bare "make a website" is a small build. A long build job needs concrete parts such as auth, a database and tests. Effort changes thinking and answer tokens, not the number of steps. Image and video requests add a rough media cost.
 
 ## Numbers
 

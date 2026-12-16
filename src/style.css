@@ -1292,7 +1292,7 @@ h1 {
   height: 100%;
   object-fit: contain;
   opacity: 0;
-  transition: opacity 0.32s ease;
+  transition: opacity 0.18s ease;
   pointer-events: none;
 }
 

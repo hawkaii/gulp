@@ -35,10 +35,13 @@ describe('belly art stages', () => {
     expect(stageOpacities(0)).toEqual([0, 0]);
   });
 
-  it('crossfades the medium belly in first', () => {
-    const [mid, huge] = stageOpacities(0.42);
-    expect(mid).toBeGreaterThan(0);
-    expect(huge).toBe(0);
+  it('shows the medium belly first, fully opaque', () => {
+    expect(stageOpacities(0.42)).toEqual([1, 0]);
+  });
+
+  it('switches to the huge belly later', () => {
+    expect(stageOpacities(0.7)).toEqual([1, 0]);
+    expect(stageOpacities(0.9)).toEqual([0, 1]);
   });
 
   it('shows only the huge belly when full', () => {
@@ -47,13 +50,12 @@ describe('belly art stages', () => {
     expect(huge).toBe(1);
   });
 
-  it('keeps the weights inside 0..1', () => {
-    for (const f of [0, 0.3, 0.5, 0.7, 0.9, 1]) {
+  it('never mixes two belly stages', () => {
+    for (const f of [0, 0.3, 0.36, 0.5, 0.7, 0.82, 0.9, 1]) {
       const [mid, huge] = stageOpacities(f);
-      expect(mid).toBeGreaterThanOrEqual(0);
-      expect(mid).toBeLessThanOrEqual(1);
-      expect(huge).toBeGreaterThanOrEqual(0);
-      expect(huge).toBeLessThanOrEqual(1);
+      expect(mid * huge).toBe(0);
+      expect(mid === 0 || mid === 1).toBe(true);
+      expect(huge === 0 || huge === 1).toBe(true);
     }
   });
 });

@@ -5,12 +5,15 @@ import { DEFAULT_MODEL_ID, getModel } from './models';
 const astra = getModel(DEFAULT_MODEL_ID);
 
 describe('task classification', () => {
-  it('separates simple questions from build jobs', () => {
+  it('separates simple questions, small builds and build jobs', () => {
     expect(classifyTask('What is a president?')).toBe('quick');
     expect(
       classifyTask(
         'Make a website where the president is running from the supporters like a game to prevent love bombed',
       ),
+    ).toBe('build');
+    expect(
+      classifyTask('Build a full-stack dashboard with auth, a database, tests and payments'),
     ).toBe('agentic');
   });
 
@@ -33,28 +36,54 @@ describe('estimatePrompt', () => {
     expect(e.drops).toBeGreaterThanOrEqual(6);
   });
 
-  it('bills a website game build as a long job', () => {
+  it('bills a plain website prompt as a small build', () => {
     const e = estimatePrompt(
       'Make a website where the president is running from the supporters like a game to prevent love bombed',
       astra,
       'auto',
     );
-    expect(e.task).toBe('agentic');
-    expect(e.effortUsed).toBe('high');
-    expect(e.stepCount).toBeGreaterThan(10);
-    expect(e.activeTokens).toBeGreaterThan(20000);
-    expect(e.waterMl).toBeGreaterThan(20);
-    expect(e.drops).toBe(72);
+    expect(e.task).toBe('build');
+    expect(e.effortUsed).toBe('medium');
+    expect(e.stepCount).toBe(3);
+    expect(e.waterMl).toBeGreaterThan(2.5);
+    expect(e.waterMl).toBeLessThan(5);
   });
 
-  it('build job costs much more than a simple question', () => {
+  it('bills a detailed multi-part build as a long job', () => {
+    const e = estimatePrompt(
+      'Build a full-stack dashboard with auth, a database, tests and payments',
+      astra,
+      'auto',
+    );
+    expect(e.task).toBe('agentic');
+    expect(e.effortUsed).toBe('high');
+    expect(e.stepCount).toBe(10);
+    expect(e.waterMl).toBeGreaterThan(10);
+    expect(e.waterMl).toBeLessThan(16);
+  });
+
+  it('build jobs cost much more than a simple question', () => {
     const small = estimatePrompt('What is a president?', astra, 'auto');
-    const big = estimatePrompt(
+    const site = estimatePrompt(
       'Make a website game where the president runs from supporters',
       astra,
       'auto',
     );
-    expect(big.waterMl).toBeGreaterThan(small.waterMl * 10);
+    const job = estimatePrompt(
+      'Build a full-stack dashboard with auth, a database, tests and payments',
+      astra,
+      'auto',
+    );
+    expect(site.waterMl).toBeGreaterThan(small.waterMl * 3);
+    expect(site.waterMl).toBeLessThan(small.waterMl * 6);
+    expect(job.waterMl).toBeGreaterThan(small.waterMl * 10);
+  });
+
+  it('effort changes tokens, not the number of steps', () => {
+    const auto = estimatePrompt('build a dashboard with auth and tests', astra, 'auto');
+    const max = estimatePrompt('build a dashboard with auth and tests', astra, 'max');
+    expect(max.stepCount).toBe(auto.stepCount);
+    expect(max.thinkingTokens).toBeGreaterThan(auto.thinkingTokens);
   });
 
   it('higher effort spends more thinking tokens and water', () => {
