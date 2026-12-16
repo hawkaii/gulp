@@ -26,6 +26,7 @@ import {
   type Effort,
 } from './models';
 import { bellyFullness, setBelly } from './belly';
+import { nozzleFor, renderPipes } from './pipe';
 import { launchFlight, type FlightController } from './flight';
 
 type Point = { x: number; y: number };
@@ -92,8 +93,12 @@ const effortMenu = $<HTMLElement>('#effort-menu');
 const soundBtn = $<HTMLButtonElement>('#sound');
 const resetBtn = $<HTMLButtonElement>('#reset');
 const faucet = $<HTMLElement>('#faucet');
-const spout = $<HTMLElement>('#spout');
-const stageGap = $<HTMLElement>('#stage-gap');
+const spoutEl = $<HTMLElement>('#spout');
+const pipesEl = (() => {
+  const el = document.querySelector<SVGSVGElement>('#pipes');
+  if (!el) throw new Error('Missing element: #pipes');
+  return el;
+})();
 const sessCompareEl = $<HTMLElement>('#sess-compare');
 const crittersEl = $<HTMLElement>('.critters');
 
@@ -125,7 +130,7 @@ const state = {
 const sessionItems: SessionItem[] = [];
 
 const isCompact = () =>
-  window.matchMedia('(max-width: 1099px), (max-height: 620px)').matches;
+  window.matchMedia('(max-width: 899px), (max-height: 620px)').matches;
 const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -137,7 +142,10 @@ function resizeCanvas() {
   canvas.height = Math.floor(window.innerHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', () => {
+  resizeCanvas();
+  requestAnimationFrame(() => renderPipes(pipesEl));
+});
 resizeCanvas();
 
 let runId = 0;
@@ -275,17 +283,6 @@ function flyScore(amount: number, fromX: number, fromY: number) {
 }
 
 /* ---------- layout ---------- */
-
-function getSpawnPoint(): Point {
-  const style = window.getComputedStyle(faucet);
-  const rect = spout.getBoundingClientRect();
-  if (style.display !== 'none' && rect.width > 0 && rect.bottom > 0) {
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 + 4 };
-  }
-  const gap = stageGap.getBoundingClientRect();
-  if (gap.height > 0) return { x: gap.left + gap.width / 2, y: gap.top + 6 };
-  return { x: window.innerWidth / 2, y: 60 };
-}
 
 function getMouthPoint(who: Who): Point {
   const anchor = document.querySelector<HTMLElement>(`#${who} .mouth-anchor`);
@@ -462,27 +459,45 @@ function triggerGulp(who: Who) {
 }
 
 function spawnDrop(who: Who, est: Estimate, run: number) {
-  const p0 = getSpawnPoint();
+  const small = isCompact();
+  const spoutRect = spoutEl.getBoundingClientRect();
+  const p0 = small
+    ? {
+        x: spoutRect.left + spoutRect.width / 2,
+        y: spoutRect.top + spoutRect.height / 2 + 4,
+      }
+    : nozzleFor(who);
   const target = getMouthPoint(who);
   const p1: Point = {
-    x: target.x + (Math.random() - 0.5) * 8,
-    y: target.y + (Math.random() - 0.5) * 6,
+    x: target.x + (Math.random() - 0.5) * 6,
+    y: target.y + (Math.random() - 0.5) * 4,
   };
-  const dir = p1.x < p0.x ? -1 : 1;
-  const small = isCompact();
-  const spread = small ? 32 : 78;
-  const c: Point = {
-    x: (p0.x + p1.x) / 2 + dir * (spread * 0.4 + Math.random() * spread),
-    y: p0.y + (p1.y - p0.y) * (0.08 + Math.random() * 0.18),
-  };
-  const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-  const baseDur = clamp(420 + dist * 0.72, 460, 820);
+
+  let c: Point;
+  let dur: number;
+  if (small) {
+    const dir = p1.x < p0.x ? -1 : 1;
+    const spread = 32;
+    c = {
+      x: (p0.x + p1.x) / 2 + dir * (spread * 0.4 + Math.random() * spread),
+      y: p0.y + (p1.y - p0.y) * (0.08 + Math.random() * 0.18),
+    };
+    dur = 460 + Math.random() * 120;
+  } else {
+    const fall = Math.max(40, p1.y - p0.y);
+    c = {
+      x: p0.x + (Math.random() - 0.5) * 8,
+      y: p0.y + fall * (0.5 + Math.random() * 0.12),
+    };
+    dur = clamp(fall * 1.35, 240, 430) + Math.random() * 80;
+  }
+
   activeDrops.push({
-    p0: { x: p0.x + (Math.random() - 0.5) * 10, y: p0.y + Math.random() * 6 },
+    p0: { x: p0.x + (Math.random() - 0.5) * 5, y: p0.y + 2 },
     c,
     p1,
     t0: performance.now(),
-    dur: prefersReducedMotion() ? 360 : baseDur + Math.random() * 120,
+    dur: prefersReducedMotion() ? 300 : dur,
     size: (small ? 6.5 : 8.5) + Math.random() * 2.6,
     value: est.dropMl,
     who,
@@ -638,6 +653,7 @@ function finishRun(run: number) {
   const wasNearBottom = nearBottom();
 
   faucet.classList.remove('pouring');
+  pipesEl.classList.remove('pouring');
   slip.water.textContent = formatMl(est.waterMl);
   slip.sub.textContent = `water swallowed · ${est.drops} drops`;
   slip.slip.classList.add('done');
@@ -692,6 +708,8 @@ function startPour(est: Estimate, slip: SlipRefs) {
   sendBtn.classList.add('busy');
   sendLabel.textContent = 'pouring…';
   faucet.classList.add('pouring');
+  pipesEl.classList.add('pouring');
+  renderPipes(pipesEl);
   renderScore();
 
   const stagger = prefersReducedMotion()
@@ -705,7 +723,10 @@ function startPour(est: Estimate, slip: SlipRefs) {
       spawnDrop(who, est, run);
       if (i === est.drops - 1) {
         window.setTimeout(() => {
-          if (run === runId) faucet.classList.remove('pouring');
+                  if (run === runId) {
+            faucet.classList.remove('pouring');
+            pipesEl.classList.remove('pouring');
+          }
         }, 520);
       }
     }, i * stagger);
@@ -981,6 +1002,9 @@ function submitPrompt(raw: string) {
   autoGrow();
 
   document.body.classList.add('has-chat');
+  renderPipes(pipesEl);
+  window.requestAnimationFrame(() => renderPipes(pipesEl));
+  window.setTimeout(() => renderPipes(pipesEl), 420);
   chatTitle.textContent = truncate(text, 46);
   addUserMessage(text, billNo);
   const slip = addSlipMessage(estimate, billNo);
@@ -1014,6 +1038,7 @@ function resetSession() {
   state.session = { prompts: 0, ml: 0, drops: 0, wh: 0, co2: 0, onsite: 0, tokens: 0 };
 
   faucet.classList.remove('pouring');
+  pipesEl.classList.remove('pouring');
   document.body.classList.remove('has-chat');
   messagesEl.replaceChildren();
   chatTitle.textContent = 'New chat';
@@ -1029,6 +1054,7 @@ function resetSession() {
   input.placeholder = DEFAULT_PLACEHOLDER;
   autoGrow();
   renderScore();
+  renderPipes(pipesEl);
   if (!isCompact()) input.focus();
 }
 
@@ -1095,3 +1121,5 @@ renderEffortMenu();
 updateControlLabels();
 renderScore();
 autoGrow();
+renderPipes(pipesEl);
+if (document.fonts) void document.fonts.ready.then(() => renderPipes(pipesEl));

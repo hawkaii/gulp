@@ -5,6 +5,8 @@ A parody chat toy: type an AI prompt, watch the model estimate its water bill, a
 ## What it does
 
 - **No sidebar.** One chat thread. A top scoreboard shows the running water score, drops and prompts.
+- **Big drinkers.** Once the chat starts, Ram and Dario grow to 30vw and the chat column narrows to 540px. They may overlap old chat.
+- **Tap pipes.** Two bent glass pipes run from the tap to a nozzle above each mouth. The water travels sideways through the pipes and falls into the open mouths. On small screens the pipes are hidden and the drops arc from the tap.
 - **One compact slip per prompt.** No full receipt in the chat.
 - **Finish & bill.** The finish button opens a session receipt with totals for every prompt.
 - **Glass UI.** The end bill fills a 250 mL drinking glass with the session's water and shows the glass count.
@@ -49,6 +51,7 @@ bun run preview
 - `src/style.css` — risograph / alt-comic look
 - `src/main.ts` — canvas drops, gulps, score, chat, finish bill, glass and belly hooks
 - `src/belly.ts` — belly fullness from the water since the last blast
+- `src/pipe.ts` — bent tap pipes and the nozzle above each mouth
 - `src/flight.ts` — balloon flight: 2D physics, wall and pair bounces, kicks
 - `src/estimate.ts` — task-size and token → water/power/CO₂ estimate
 - `src/models.ts` — models.dev snapshot with efforts and prices

@@ -501,7 +501,7 @@ a:focus-visible {
   top: calc(var(--header-h) + 12px);
   left: 50%;
   width: clamp(70px, 5.8vw, 86px);  transform: translateX(-50%);
-  z-index: 11;
+  z-index: 22;
   pointer-events: none;
   filter: drop-shadow(3px 4px 0 rgba(21, 21, 21, 0.18));
 }
@@ -540,6 +540,94 @@ a:focus-visible {
 
 .faucet.pouring::after {
   animation: none;
+}
+
+/* ---------- pipes ---------- */
+
+.pipes {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 21;
+  pointer-events: none;
+  overflow: visible;
+  --pipe-w: 22px;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+body.has-chat .pipes {
+  opacity: 1;
+}
+
+.pipe-shadow {
+  fill: none;
+  stroke: rgba(21, 21, 21, 0.16);
+  stroke-width: calc(var(--pipe-w) + 1px);
+  stroke-linecap: round;
+  transform: translate(3px, 6px);
+}
+
+.pipe-case {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--pipe-w);
+  stroke-linecap: round;
+}
+
+.pipe-body {
+  fill: none;
+  stroke: #e7eef2;
+  stroke-width: calc(var(--pipe-w) - 5px);
+  stroke-linecap: round;
+}
+
+.pipe-water {
+  fill: none;
+  stroke: #57a7c9;
+  stroke-width: calc(var(--pipe-w) * 0.33);
+  stroke-linecap: round;
+  stroke-dasharray: 9 27;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.pipes.pouring .pipe-water {
+  opacity: 1;
+  animation: pipeFlow 0.62s linear infinite;
+}
+
+.pipe-glint {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transform: translate(-3px, -4px);
+}
+
+.pipe-flange {
+  fill: #f0f5f7;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.pipe-bore {
+  fill: #2f7fa8;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+@media (max-width: 899px), (max-height: 620px) {
+  .pipes {
+    display: none;
+  }
+}
+
+@keyframes pipeFlow {
+  to {
+    stroke-dashoffset: -36;
+  }
 }
 
 /* ---------- chat scroll + welcome ---------- */
@@ -1180,9 +1268,9 @@ h1 {
 .belly {
   position: absolute;
   left: var(--bx, 50%);
-  top: var(--by, 72%);
-  width: var(--bw, 58%);
-  height: var(--bh, 46%);
+  top: var(--by, 57%);
+  width: var(--bw, 62%);
+  height: var(--bh, 34%);
   z-index: 2;
   border: 2.5px solid var(--ink);
   border-radius: 50% 50% 47% 47% / 42% 42% 58% 58%;
@@ -1190,13 +1278,13 @@ h1 {
     radial-gradient(ellipse 40% 30% at 33% 20%, rgba(255, 255, 255, 0.28) 0 30%, rgba(255, 255, 255, 0) 100%),
     radial-gradient(ellipse 100% 62% at 50% 96%, #e2a078 0 24%, rgba(226, 160, 120, 0) 100%),
     radial-gradient(ellipse 120% 90% at 50% 44%, #f8c9a4 0 30%, rgba(248, 201, 164, 0) 100%),
-    linear-gradient(180deg, rgba(21, 21, 21, 0.12) 0%, rgba(21, 21, 21, 0) 20%),
+    linear-gradient(180deg, rgba(21, 21, 21, 0.07) 0%, rgba(21, 21, 21, 0) 16%),
     var(--skin, #f4b98f);
   box-shadow:
     inset -8px -6px 0 rgba(21, 21, 21, 0.07),
     inset 3px 4px 0 rgba(255, 255, 255, 0.16);
-  transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
-  transform-origin: 50% 0;
+  transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
+  transform-origin: 50% 100%;
   opacity: clamp(0, calc((var(--belly) - 0.12) * 5), 1);
   transition:
     transform 0.34s ease,
@@ -1930,29 +2018,29 @@ figcaption {
 
 @keyframes bellyKick {
   0% {
-    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
+    transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
   }
   38% {
-    transform: translate(-50%, -2%) scale(calc(0.2 + var(--belly) * 0.94));
+    transform: translate(-50%, -2%) scale(calc(0.2 + var(--belly) * 0.9));
   }
   70% {
-    transform: translate(-50%, 1%) scale(calc(0.12 + var(--belly) * 0.84));
+    transform: translate(-50%, 1%) scale(calc(0.12 + var(--belly) * 0.8));
   }
   100% {
-    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86));
+    transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
   }
 }
 
 @keyframes bellyShake {
   0%,
   100% {
-    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.86)) rotate(0deg);
+    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.82)) rotate(0deg);
   }
   30% {
-    transform: translate(-52%, -1%) scale(calc(0.17 + var(--belly) * 0.9)) rotate(-2deg);
+    transform: translate(-52%, -1%) scale(calc(0.17 + var(--belly) * 0.86)) rotate(-2deg);
   }
   70% {
-    transform: translate(-48%, 1%) scale(calc(0.17 + var(--belly) * 0.9)) rotate(2deg);
+    transform: translate(-48%, 1%) scale(calc(0.17 + var(--belly) * 0.86)) rotate(2deg);
   }
 }
 
@@ -2000,20 +2088,15 @@ figcaption {
 
 /* ---------- desktop chat layout ---------- */
 
-@media (min-width: 1100px) and (min-height: 620px) {
+@media (min-width: 900px) and (min-height: 620px) {
   body.has-chat .critter {
-    width: clamp(240px, 26vw, 400px);
+    width: clamp(300px, 30vw, 500px);
   }
 
   body.has-chat .thread,
   body.has-chat .composer {
-    width: min(
-      600px,
-      calc(
-        100vw - clamp(240px, 26vw, 400px) - clamp(240px, 26vw, 400px) - 88px
-      )
-    );
-    max-width: 600px;
+    width: min(540px, 46vw);
+    max-width: 540px;
   }
 
   body.has-chat .faucet {
@@ -2054,7 +2137,7 @@ figcaption {
 
 /* ---------- compact + mobile ---------- */
 
-@media (max-width: 1099px), (max-height: 620px) {
+@media (max-width: 899px), (max-height: 620px) {
   :root {
     --header-h: 104px;
     --footer-h: 50px;
@@ -2421,7 +2504,7 @@ figcaption {
   }
 }
 
-@media (max-height: 700px) and (max-width: 1099px) {
+@media (max-height: 700px) and (max-width: 899px) {
   .welcome {
     padding-top: 6px;
   }
