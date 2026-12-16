@@ -1,3 +1,5 @@
+import type { TokenTotals } from './water';
+
 export type SessionProvider = 'claude-code' | 'codex' | 'opencode';
 
 export type SessionUsage = {
@@ -13,6 +15,14 @@ export type SessionUsage = {
   reasoningIncluded: number | null;
 };
 
+export type SessionEvent = {
+  freshInput: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  thinking: number;
+};
+
 export type ParsedSession = {
   provider: SessionProvider;
   providerLabel: string;
@@ -22,6 +32,7 @@ export type ParsedSession = {
   date: string;
   prompts: number;
   usage: SessionUsage;
+  events: SessionEvent[];
 };
 
 const PROVIDER_LABELS: Record<SessionProvider, string> = {
@@ -120,17 +131,6 @@ export function detectProvider(text: string): SessionProvider | null {
   return null;
 }
 
-function emptyUsage(): SessionUsage {
-  return {
-    freshInput: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    output: 0,
-    thinking: 0,
-    reasoningIncluded: null,
-  };
-}
-
 function usageTotal(usage: SessionUsage): number {
   return (
     usage.freshInput +
@@ -142,16 +142,61 @@ function usageTotal(usage: SessionUsage): number {
   );
 }
 
+export function newEvent(): SessionEvent {
+  return { freshInput: 0, cacheRead: 0, cacheWrite: 0, output: 0, thinking: 0 };
+}
+
+function eventTotal(e: SessionEvent): number {
+  return e.freshInput + e.cacheRead + e.cacheWrite + e.output + e.thinking;
+}
+
+function addEvent(target: SessionEvent, delta: SessionEvent) {
+  target.freshInput += delta.freshInput;
+  target.cacheRead += delta.cacheRead;
+  target.cacheWrite += delta.cacheWrite;
+  target.output += delta.output;
+  target.thinking += delta.thinking;
+}
+
+/** Merge adjacent events so a very long session stays at or under `max` events. */
+export function condenseEvents(events: SessionEvent[], max = 400): SessionEvent[] {
+  const kept = events.filter((e) => eventTotal(e) > 0);
+  if (kept.length <= max) return kept;
+  const merged: SessionEvent[] = Array.from({ length: max }, newEvent);
+  kept.forEach((event, index) => {
+    const bucket = Math.min(max - 1, Math.floor((index / kept.length) * max));
+    addEvent(merged[bucket], event);
+  });
+  return merged.filter((e) => eventTotal(e) > 0);
+}
+
+export function sumEvents(events: SessionEvent[]): TokenTotals {
+  const totals: TokenTotals = { freshInput: 0, cacheRead: 0, cacheWrite: 0, output: 0, thinking: 0 };
+  for (const event of events) addEvent(totals, event);
+  return totals;
+}
+
+function usageFromEvents(events: SessionEvent[], reasoningIncluded: number | null): SessionUsage {
+  const totals = sumEvents(events);
+  return { ...totals, reasoningIncluded };
+}
+
 function parseClaude(text: string, fileName: string): ParsedSession {
   const entries = parseLines(text) as Array<Record<string, any>>;
   const seenAssistant = new Set<string>();
   const seenPrompt = new Set<string>();
-  const usage = emptyUsage();
+  const events: SessionEvent[] = [];
+  let current = newEvent();
   let model = '';
   let date = '';
   let sessionId = '';
   let cwd = '';
   let prompts = 0;
+
+  const flush = () => {
+    if (eventTotal(current) > 0) events.push(current);
+    current = newEvent();
+  };
 
   entries.forEach((entry, index) => {
     if (!entry || typeof entry !== 'object') return;
@@ -170,6 +215,7 @@ function parseClaude(text: string, fileName: string): ParsedSession {
         if (!seenPrompt.has(key)) {
           seenPrompt.add(key);
           prompts += 1;
+          flush();
         }
       }
     }
@@ -177,20 +223,19 @@ function parseClaude(text: string, fileName: string): ParsedSession {
     if (entry.type === 'assistant' && entry.message) {
       const u = entry.message.usage;
       if (!u || typeof u !== 'object') return;
-      const key = String(
-        entry.message.id ?? entry.requestId ?? entry.uuid ?? index,
-      );
+      const key = String(entry.message.id ?? entry.requestId ?? entry.uuid ?? index);
       if (seenAssistant.has(key)) return;
       seenAssistant.add(key);
       if (!model && entry.message.model) model = String(entry.message.model);
-      usage.freshInput += num(u.input_tokens);
-      usage.cacheRead += num(u.cache_read_input_tokens);
-      usage.cacheWrite += num(u.cache_creation_input_tokens);
-      usage.output += num(u.output_tokens);
+      current.freshInput += num(u.input_tokens);
+      current.cacheRead += num(u.cache_read_input_tokens);
+      current.cacheWrite += num(u.cache_creation_input_tokens);
+      current.output += num(u.output_tokens);
     }
   });
+  flush();
 
-  if (prompts === 0 && seenAssistant.size > 0) prompts = 1;
+  if (prompts === 0 && events.length > 0) prompts = 1;
   const fallbackId = baseName(fileName);
   return {
     provider: 'claude-code',
@@ -200,7 +245,8 @@ function parseClaude(text: string, fileName: string): ParsedSession {
     model: model || 'Claude Code',
     date,
     prompts,
-    usage,
+    usage: usageFromEvents(events, null),
+    events: condenseEvents(events),
   };
 }
 
@@ -213,9 +259,16 @@ function parseCodex(text: string, fileName: string): ParsedSession {
   let prompts = 0;
   const seenPrompts = new Set<string>();
 
-  let cumulative: Record<string, any> | null = null;
-  const summed = { input: 0, cached: 0, output: 0, reasoning: 0 };
-  let sawLast = false;
+  const events: SessionEvent[] = [];
+  let current = newEvent();
+  const flush = () => {
+    if (eventTotal(current) > 0) events.push(current);
+    current = newEvent();
+  };
+
+  let previousTotal: Record<string, any> | null = null;
+  let lastReasoningTotal = 0;
+  let sawUsage = false;
 
   entries.forEach((entry, index) => {
     if (!entry || typeof entry !== 'object') return;
@@ -238,46 +291,43 @@ function parseCodex(text: string, fileName: string): ParsedSession {
         if (!seenPrompts.has(key)) {
           seenPrompts.add(key);
           prompts += 1;
+          flush();
         }
       }
       if (payload.type === 'token_count' && payload.info) {
         const info = payload.info;
         if (info.total_token_usage && typeof info.total_token_usage === 'object') {
-          cumulative = info.total_token_usage;
+          const total = info.total_token_usage;
+          const input = num(total.input_tokens);
+          const cached = num(total.cached_input_tokens);
+          const output = num(total.output_tokens);
+          const reasoning = num(total.reasoning_output_tokens);
+          const prev = previousTotal;
+          const deltaInput = Math.max(0, input - num(prev?.input_tokens));
+          const deltaCached = Math.max(0, cached - num(prev?.cached_input_tokens));
+          const deltaOutput = Math.max(0, output - num(prev?.output_tokens));
+          current.freshInput += Math.max(0, deltaInput - deltaCached);
+          current.cacheRead += deltaCached;
+          current.output += deltaOutput;
+          previousTotal = total;
+          lastReasoningTotal = reasoning;
+          sawUsage = true;
         } else if (info.last_token_usage && typeof info.last_token_usage === 'object') {
-          sawLast = true;
           const last = info.last_token_usage;
-          summed.input += num(last.input_tokens);
-          summed.cached += num(last.cached_input_tokens);
-          summed.output += num(last.output_tokens);
-          summed.reasoning += num(last.reasoning_output_tokens);
+          const input = num(last.input_tokens);
+          const cached = num(last.cached_input_tokens);
+          current.freshInput += Math.max(0, input - cached);
+          current.cacheRead += cached;
+          current.output += num(last.output_tokens);
+          lastReasoningTotal = Math.max(lastReasoningTotal, num(last.reasoning_output_tokens));
+          sawUsage = true;
         }
       }
     }
   });
+  flush();
 
-  const source = cumulative ?? (sawLast ? {
-    input_tokens: summed.input,
-    cached_input_tokens: summed.cached,
-    output_tokens: summed.output,
-    reasoning_output_tokens: summed.reasoning,
-  } : null);
-
-  const input = num(source?.input_tokens);
-  const cached = num(source?.cached_input_tokens);
-  const output = num(source?.output_tokens);
-  const reasoning = num(source?.reasoning_output_tokens);
-
-  const usage: SessionUsage = {
-    freshInput: Math.max(0, input - cached),
-    cacheRead: cached,
-    cacheWrite: 0,
-    output,
-    thinking: 0,
-    reasoningIncluded: reasoning > 0 ? reasoning : null,
-  };
-
-  if (prompts === 0 && source) prompts = 1;
+  if (prompts === 0 && sawUsage) prompts = 1;
   const fallbackId = baseName(fileName);
   return {
     provider: 'codex',
@@ -287,7 +337,8 @@ function parseCodex(text: string, fileName: string): ParsedSession {
     model: model || 'Codex',
     date,
     prompts,
-    usage,
+    usage: usageFromEvents(events, lastReasoningTotal > 0 ? lastReasoningTotal : null),
+    events: condenseEvents(events),
   };
 }
 
@@ -304,7 +355,12 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
 
   const info = (root.info && typeof root.info === 'object' ? root.info : {}) as Record<string, any>;
   const messages = root.messages as Array<Record<string, any>>;
-  const usage = emptyUsage();
+  const events: SessionEvent[] = [];
+  let current = newEvent();
+  const flush = () => {
+    if (eventTotal(current) > 0) events.push(current);
+    current = newEvent();
+  };
   const seen = new Set<string>();
   let prompts = 0;
   let model = '';
@@ -315,11 +371,13 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
     if (!mi || typeof mi !== 'object') return;
     if (!date && mi.time?.created) date = isoDate(mi.time.created);
 
-    if (mi.role === 'user') {
+    const role = mi.role ?? (mi.type === 'assistant' || mi.type === 'user' ? mi.type : '');
+    if (role === 'user') {
       prompts += 1;
+      flush();
       return;
     }
-    if (mi.role !== 'assistant') return;
+    if (role !== 'assistant') return;
 
     const key = String(mi.id ?? index);
     if (seen.has(key)) return;
@@ -327,18 +385,19 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
 
     const tokens = mi.tokens;
     if (tokens && typeof tokens === 'object') {
-      usage.freshInput += num(tokens.input);
-      usage.output += num(tokens.output);
-      usage.thinking += num(tokens.reasoning);
-      usage.cacheRead += num(tokens.cache?.read);
-      usage.cacheWrite += num(tokens.cache?.write);
+      current.freshInput += num(tokens.input);
+      current.output += num(tokens.output);
+      current.thinking += num(tokens.reasoning);
+      current.cacheRead += num(tokens.cache?.read);
+      current.cacheWrite += num(tokens.cache?.write);
     }
     if (!model) {
-      const provider = mi.providerID ?? info.providerID;
-      const id = mi.modelID ?? info.modelID;
+      const provider = mi.providerID ?? mi.model?.providerID ?? info.providerID ?? info.model?.providerID;
+      const id = mi.modelID ?? mi.model?.id ?? info.modelID ?? info.model?.id;
       model = [provider, id].filter(Boolean).join('/');
     }
   });
+  flush();
 
   if (prompts === 0 && messages.length > 0) prompts = 1;
   const fallbackId = baseName(fileName);
@@ -350,7 +409,8 @@ function parseOpenCode(text: string, fileName: string): ParsedSession {
     model: model || 'OpenCode',
     date,
     prompts,
-    usage,
+    usage: usageFromEvents(events, null),
+    events: condenseEvents(events),
   };
 }
 

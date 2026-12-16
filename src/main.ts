@@ -126,8 +126,8 @@ const handleInput = $<HTMLInputElement>('#handle-input');
 const handleError = $<HTMLElement>('#handle-error');
 const handleSkip = $<HTMLButtonElement>('#handle-skip');
 const handleClose = $<HTMLButtonElement>('#handle-close');
-const headerWall = $<HTMLAnchorElement>('#header-wall');
-const wallYou = $<HTMLElement>('#wall-you');
+const headerWall = $<HTMLElement>('#header-wall');
+const wallYou = $<HTMLButtonElement>('#wall-you');
 const wallSep = $<HTMLElement>('#wall-sep');
 const wallTop = $<HTMLElement>('#wall-top');
 const leagueForm = $<HTMLFormElement>('#league-form');
@@ -919,8 +919,8 @@ function closeBill() {
 
 const HANDLE_RE = /^[A-Za-z0-9_]{2,15}$/;
 const HANDLE_STORE_KEY = 'gulp.handle';
+const HANDLE_SKIPPED_KEY = 'gulp.handleSkipped';
 let lastHandle = '';
-let askedHandle = false;
 
 function loadStoredHandle(): string {
   try {
@@ -932,11 +932,28 @@ function loadStoredHandle(): string {
   }
 }
 
+function storageSkipped(): boolean {
+  try {
+    return window.localStorage.getItem(HANDLE_SKIPPED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function storeHandle(handle: string) {
   try {
     window.localStorage.setItem(HANDLE_STORE_KEY, handle);
+    window.localStorage.removeItem(HANDLE_SKIPPED_KEY);
   } catch {
     // private mode or storage blocked: keep it in memory only
+  }
+}
+
+function storeSkipped() {
+  try {
+    window.localStorage.setItem(HANDLE_SKIPPED_KEY, '1');
+  } catch {
+    // ignore
   }
 }
 
@@ -1003,15 +1020,21 @@ function saveHandleFromModal() {
   closeHandleModal();
 }
 
+function skipHandleModal() {
+  if (!lastHandle) storeSkipped();
+  closeHandleModal();
+}
+
 handleForm.addEventListener('submit', (event) => {
   event.preventDefault();
   saveHandleFromModal();
 });
-handleSkip.addEventListener('click', closeHandleModal);
-handleClose.addEventListener('click', closeHandleModal);
+handleSkip.addEventListener('click', skipHandleModal);
+handleClose.addEventListener('click', skipHandleModal);
 handleModal.addEventListener('click', (event) => {
-  if (event.target === handleModal) closeHandleModal();
+  if (event.target === handleModal) skipHandleModal();
 });
+wallYou.addEventListener('click', openHandleModal);
 
 function setLeagueMsg(text: string, tone: 'idle' | 'ok' | 'err' = 'idle') {
   leagueMsg.textContent = text;
@@ -1192,11 +1215,6 @@ function submitPrompt(raw: string) {
   startPour(estimate, slip);
   window.requestAnimationFrame(() => scrollToBottom('smooth'));
 
-  if (!askedHandle && !lastHandle) {
-    askedHandle = true;
-    openHandleModal();
-  }
-
   if (isCompact()) input.blur();
   else if (handleModal.hidden) input.focus();
 }
@@ -1316,6 +1334,8 @@ const importResults = $<HTMLElement>('#import-results');
 const importTotals = $<HTMLElement>('#import-totals');
 const importList = $<HTMLElement>('#import-list');
 const importCopy = $<HTMLButtonElement>('#import-copy');
+const importAgentPrompt = $<HTMLElement>('#import-agent-prompt');
+const importCopyPrompt = $<HTMLButtonElement>('#import-copy-prompt');
 
 let importedSessions: ParsedSession[] = [];
 let importErrors: string[] = [];
@@ -1560,6 +1580,15 @@ importPasteBtn.addEventListener('click', () => {
 importCacheFull.addEventListener('change', () => {
   if (importedSessions.length > 0) renderImportResults();
 });
+importCopyPrompt.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(importAgentPrompt.textContent ?? '');
+    importCopyPrompt.textContent = 'copied';
+    window.setTimeout(() => (importCopyPrompt.textContent = 'copy prompt'), 1600);
+  } catch {
+    setImportStatus('Could not copy the prompt. Select the text and copy it.', 'err');
+  }
+});
 importCopy.addEventListener('click', async () => {
   if (importedSessions.length === 0) return;
   try {
@@ -1580,4 +1609,9 @@ autoGrow();
 renderPipes(pipesEl);
 renderHeaderWall();
 void refreshHeaderTop();
+if (!lastHandle && !storageSkipped()) {
+  window.setTimeout(() => {
+    if (handleModal.hidden) openHandleModal();
+  }, 350);
+}
 if (document.fonts) void document.fonts.ready.then(() => renderPipes(pipesEl));

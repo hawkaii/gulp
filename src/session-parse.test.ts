@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tokensToEstimate } from './estimate';
-import { detectProvider, parseSessionFile } from './session-parse';
+import { condenseEvents, detectProvider, parseSessionFile, sumEvents } from './session-parse';
 
 const claudeJsonl = [
   JSON.stringify({
@@ -300,5 +300,104 @@ describe('token to water math', () => {
     expect(water.activeTokens).toBe(515);
     expect(water.waterMl).toBeGreaterThan(0.38);
     expect(water.waterMl).toBeLessThan(0.4);
+  });
+});
+
+describe('OpenCode 2.x flat export', () => {
+  const flat = JSON.stringify({
+    info: { id: 'ses_flat', time: { created: 1765800000000 } },
+    messages: [
+      { id: 'u1', type: 'user', text: 'hi' },
+      {
+        id: 'a1',
+        type: 'assistant',
+        model: { id: 'deepseek-v4.1-flash', providerID: 'opencode-go' },
+        tokens: { input: 1000, output: 100, reasoning: 50, cache: { read: 2000, write: 0 } },
+      },
+      { id: 'i1', type: 'idle' },
+      { id: 'u2', type: 'user', text: 'again' },
+      {
+        id: 'a2',
+        type: 'assistant',
+        model: { id: 'deepseek-v4.1-flash', providerID: 'opencode-go' },
+        tokens: { input: 500, output: 50, reasoning: 25, cache: { read: 1000, write: 10 } },
+      },
+    ],
+  });
+
+  it('parses flat message rows and their events', () => {
+    const parsed = parseSessionFile('flat.json', flat);
+    expect(parsed.provider).toBe('opencode');
+    expect(parsed.model).toBe('opencode-go/deepseek-v4.1-flash');
+    expect(parsed.prompts).toBe(2);
+    expect(parsed.usage.freshInput).toBe(1500);
+    expect(parsed.usage.output).toBe(150);
+    expect(parsed.usage.thinking).toBe(75);
+    expect(parsed.usage.cacheRead).toBe(3000);
+    expect(parsed.usage.cacheWrite).toBe(10);
+    expect(parsed.events).toHaveLength(2);
+    expect(parsed.events[0].freshInput).toBe(1000);
+    expect(parsed.events[1].freshInput).toBe(500);
+  });
+});
+
+describe('per-prompt events', () => {
+  it('events sum to the session totals for every provider', () => {
+    for (const [name, text] of [
+      ['session.jsonl', claudeJsonl],
+      ['rollout-x.jsonl', codexJsonl],
+      ['session.json', opencodeJson],
+    ] as const) {
+      const parsed = parseSessionFile(name, text);
+      const sums = sumEvents(parsed.events);
+      expect(sums.freshInput).toBe(parsed.usage.freshInput);
+      expect(sums.cacheRead).toBe(parsed.usage.cacheRead);
+      expect(sums.cacheWrite).toBe(parsed.usage.cacheWrite);
+      expect(sums.output).toBe(parsed.usage.output);
+      expect(sums.thinking).toBe(parsed.usage.thinking);
+    }
+  });
+
+  it('groups Claude usage by user prompt', () => {
+    const lines = [
+      { type: 'user', uuid: 'u1', message: { role: 'user', content: 'one' } },
+      {
+        type: 'assistant',
+        message: {
+          id: 'a1',
+          usage: { input_tokens: 10, cache_read_input_tokens: 20, output_tokens: 5 },
+        },
+      },
+      { type: 'user', uuid: 'u2', message: { role: 'user', content: 'two' } },
+      {
+        type: 'assistant',
+        message: {
+          id: 'a2',
+          usage: { input_tokens: 30, cache_read_input_tokens: 0, output_tokens: 7 },
+        },
+      },
+    ]
+      .map((l) => JSON.stringify(l))
+      .join('\n');
+    const parsed = parseSessionFile('events.jsonl', lines);
+    expect(parsed.events).toHaveLength(2);
+    expect(parsed.events[0].freshInput).toBe(10);
+    expect(parsed.events[1].freshInput).toBe(30);
+    expect(parsed.events[1].output).toBe(7);
+  });
+
+  it('condenses long sessions down to the cap', () => {
+    const events = Array.from({ length: 1000 }, () => ({
+      freshInput: 10,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 1,
+      thinking: 0,
+    }));
+    const condensed = condenseEvents(events, 400);
+    expect(condensed.length).toBeLessThanOrEqual(400);
+    const totals = sumEvents(condensed);
+    expect(totals.freshInput).toBe(10000);
+    expect(totals.output).toBe(1000);
   });
 });

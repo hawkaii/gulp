@@ -279,8 +279,17 @@ a:focus-visible {
   border: 1.5px solid var(--ink);
   border-radius: 999px;
   background: var(--acid);
+  font-family: var(--font-mono);
+  font-size: inherit;
   font-weight: 700;
+  line-height: inherit;
   color: var(--ink);
+  cursor: pointer;
+}
+
+.wall-you:hover {
+  background: var(--coral);
+  color: var(--cream);
 }
 
 .wall-you[hidden],
@@ -298,9 +307,10 @@ a:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   color: rgba(21, 21, 21, 0.78);
+  text-decoration: none;
 }
 
-.header-wall:hover .wall-top {
+.wall-top:hover {
   background: var(--acid);
   color: var(--ink);
 }
@@ -2670,6 +2680,51 @@ figcaption {
   min-height: 34px;
   padding: 0 10px;
   font-size: 7.5px;
+}
+
+.import-agent {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: rgba(230, 255, 63, 0.28);
+}
+
+.import-agent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.import-agent-head strong {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  letter-spacing: -0.02em;
+}
+
+.import-copy-prompt {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 7.5px;
+  background: var(--cream);
+}
+
+.import-agent-prompt {
+  margin: 8px 0 0;
+  padding: 8px 9px;
+  max-height: 132px;
+  overflow: auto;
+  border: 1.5px solid rgba(21, 21, 21, 0.35);
+  border-radius: 8px;
+  background: rgba(247, 240, 221, 0.82);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  user-select: all;
 }
 
 .import-toggle {

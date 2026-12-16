@@ -13,6 +13,7 @@ export default defineConfig({
         main: 'index.html',
         faq: 'faq/index.html',
         leaderboard: 'leaderboard/index.html',
+        sim: 'sim/index.html',
       },
     },
   },

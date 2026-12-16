@@ -38,11 +38,17 @@
           <span class="dot">·</span>
           <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>
         </p>
-        <a class="header-wall" id="header-wall" href="/leaderboard/" hidden>
-          <span class="wall-you" id="wall-you" hidden></span>
+        <div class="header-wall" id="header-wall" hidden>
+          <button
+            class="wall-you"
+            id="wall-you"
+            type="button"
+            title="Change your X username"
+            hidden
+          ></button>
           <span class="wall-sep" id="wall-sep" hidden>·</span>
-          <span class="wall-top" id="wall-top"></span>
-        </a>
+          <a class="wall-top" id="wall-top" href="/leaderboard/"></a>
+        </div>
       </div>
 
       <div class="scoreboard" id="scoreboard">
@@ -393,6 +399,23 @@
             spellcheck="false"
           ></textarea>
           <button class="ghost-btn import-paste-btn" id="import-paste-btn" type="button">read pasted</button>
+        </div>
+
+        <div class="import-agent">
+          <div class="import-agent-head">
+            <strong>Or let your agent do it</strong>
+            <button class="ghost-btn import-copy-prompt" id="import-copy-prompt" type="button">
+              copy prompt
+            </button>
+          </div>
+          <pre class="import-agent-prompt" id="import-agent-prompt">At the end of this session, get my Gulp water bill link and show it to me.
+
+Run this in the terminal (pick the line for this agent):
+Claude Code: curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider claude-code
+Codex:       curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider codex
+OpenCode:    curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --provider opencode
+
+The script sends only token totals and prints a Gulp link. Show me the link and a short water-bill summary.</pre>
         </div>
 
         <label class="import-toggle">
