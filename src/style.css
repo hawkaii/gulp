@@ -248,6 +248,63 @@ a:focus-visible {
   opacity: 0.6;
 }
 
+.header-wall {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 0 rgba(207, 228, 238, 0.92),
+    0 0 8px rgba(207, 228, 238, 0.95);
+}
+
+.header-wall[hidden] {
+  display: none;
+}
+
+.wall-you {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 6px 2px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--acid);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wall-you[hidden],
+.wall-sep[hidden] {
+  display: none;
+}
+
+.wall-sep {
+  flex: none;
+  opacity: 0.45;
+}
+
+.wall-top {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(21, 21, 21, 0.78);
+}
+
+.header-wall:hover .wall-top {
+  background: var(--acid);
+  color: var(--ink);
+}
+
 .chat-title {
   max-width: 30vw;
   overflow: hidden;
@@ -2785,7 +2842,7 @@ figcaption {
 
 @media (max-width: 899px) {
   :root {
-    --header-h: calc(86px + env(safe-area-inset-top, 0px));
+    --header-h: calc(98px + env(safe-area-inset-top, 0px));
     --footer-h: calc(34px + env(safe-area-inset-bottom, 0px));
     --critter-w: clamp(122px, 39vw, 164px);
     --stage-h: clamp(230px, 26dvh, 256px);
@@ -2801,6 +2858,11 @@ figcaption {
   }
 
   .header-source {
+    font-size: 6.5px;
+    margin-top: 1px;
+  }
+
+  .header-wall {
     font-size: 6.5px;
     margin-top: 1px;
   }
@@ -3055,7 +3117,7 @@ figcaption {
 
 @media (max-width: 899px) and (max-height: 640px) {
   :root {
-    --header-h: calc(78px + env(safe-area-inset-top, 0px));
+    --header-h: calc(88px + env(safe-area-inset-top, 0px));
     --footer-h: calc(32px + env(safe-area-inset-bottom, 0px));
     --critter-w: clamp(108px, 36vw, 140px);
     --stage-h: clamp(176px, 30dvh, 200px);
@@ -3073,7 +3135,7 @@ figcaption {
 
 @media (max-width: 899px) and (max-height: 560px) {
   :root {
-    --header-h: 64px;
+    --header-h: 74px;
     --footer-h: 30px;
     --stage-h: 132px;
     --critter-w: clamp(80px, 15dvh, 110px);

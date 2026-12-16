@@ -123,6 +123,10 @@ const handleInput = $<HTMLInputElement>('#handle-input');
 const handleError = $<HTMLElement>('#handle-error');
 const handleSkip = $<HTMLButtonElement>('#handle-skip');
 const handleClose = $<HTMLButtonElement>('#handle-close');
+const headerWall = $<HTMLAnchorElement>('#header-wall');
+const wallYou = $<HTMLElement>('#wall-you');
+const wallSep = $<HTMLElement>('#wall-sep');
+const wallTop = $<HTMLElement>('#wall-top');
 const leagueForm = $<HTMLFormElement>('#league-form');
 const leagueHandle = $<HTMLInputElement>('#league-handle');
 const leagueSubmit = $<HTMLButtonElement>('#league-submit');
@@ -936,6 +940,40 @@ function storeHandle(handle: string) {
 lastHandle = loadStoredHandle();
 if (lastHandle) leagueHandle.value = lastHandle;
 
+let topEntry: { handle: string; ml: number } | null = null;
+
+function wallMl(ml: number): string {
+  if (ml < 0.1) return `${ml.toFixed(3)} mL`;
+  if (ml < 100) return `${ml.toFixed(2)} mL`;
+  return `${ml.toFixed(1)} mL`;
+}
+
+function renderHeaderWall() {
+  const hasYou = Boolean(lastHandle);
+  wallYou.hidden = !hasYou;
+  wallSep.hidden = !hasYou || !topEntry;
+  if (hasYou) wallYou.textContent = `@${lastHandle}`;
+  wallTop.textContent = topEntry
+    ? `#1 @${topEntry.handle} · ${wallMl(topEntry.ml)}`
+    : 'wall of thirst';
+  headerWall.hidden = !hasYou && !topEntry;
+}
+
+async function refreshHeaderTop() {
+  try {
+    const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+    if (!res.ok) throw new Error('bad response');
+    const data = (await res.json()) as {
+      entries?: Array<{ handle: string; ml: number }>;
+    };
+    const first = data.entries?.[0];
+    topEntry = first ? { handle: first.handle, ml: first.ml } : null;
+  } catch {
+    topEntry = null;
+  }
+  renderHeaderWall();
+}
+
 function openHandleModal() {
   handleError.textContent = '';
   handleInput.value = lastHandle;
@@ -958,6 +996,7 @@ function saveHandleFromModal() {
   lastHandle = handle;
   leagueHandle.value = handle;
   storeHandle(handle);
+  renderHeaderWall();
   closeHandleModal();
 }
 
@@ -1009,6 +1048,8 @@ async function postScore() {
     lastHandle = handle;
     leagueHandle.value = handle;
     storeHandle(handle);
+    renderHeaderWall();
+    void refreshHeaderTop();
     setLeagueMsg(
       data.top10
         ? `#${data.rank} on the wall. Top 10 shout-out!`
@@ -1262,4 +1303,6 @@ updateControlLabels();
 renderScore();
 autoGrow();
 renderPipes(pipesEl);
+renderHeaderWall();
+void refreshHeaderTop();
 if (document.fonts) void document.fonts.ready.then(() => renderPipes(pipesEl));
