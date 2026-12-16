@@ -25,6 +25,8 @@ import {
   priceLabel,
   type Effort,
 } from './models';
+import { bellyFullness, setBelly } from './belly';
+import { launchFlight, type FlightController } from './flight';
 
 type Point = { x: number; y: number };
 type Who = 'sam' | 'dario';
@@ -93,6 +95,7 @@ const faucet = $<HTMLElement>('#faucet');
 const spout = $<HTMLElement>('#spout');
 const stageGap = $<HTMLElement>('#stage-gap');
 const sessCompareEl = $<HTMLElement>('#sess-compare');
+const crittersEl = $<HTMLElement>('.critters');
 
 const billModal = $<HTMLElement>('#bill-modal');
 const billClose = $<HTMLButtonElement>('#bill-close');
@@ -117,6 +120,7 @@ const state = {
   modelId: DEFAULT_MODEL_ID,
   effort: 'auto' as 'auto' | Effort,
   pouring: false,
+  flying: false,
 };
 const sessionItems: SessionItem[] = [];
 
@@ -147,6 +151,83 @@ let liveMl = 0;
 let pendingFly = 0;
 let lastFlyAt = 0;
 let billNo = 0;
+
+/* ---------- belly balloon ---------- */
+
+let bellyMl = 0;
+let flight: FlightController | null = null;
+
+function updateBelly() {
+  setBelly(crittersEl, bellyMl);
+}
+
+function bellyCenter(who: Who): Point {
+  const el = document.querySelector<HTMLElement>(`#${who} .belly`);
+  if (!el) return getMouthPoint(who);
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+function showBoing(x: number, y: number, word: string) {
+  const span = document.createElement('span');
+  span.className = 'boing';
+  span.textContent = word;
+  span.style.left = `${x}px`;
+  span.style.top = `${y}px`;
+  document.body.append(span);
+  window.setTimeout(() => span.remove(), 920);
+}
+
+function blastBurst(who: Who) {
+  const { x, y } = bellyCenter(who);
+  for (let i = 0; i < 10; i += 1) {
+    spawnSplash(x + (Math.random() - 0.5) * 46, y + (Math.random() - 0.5) * 34);
+  }
+  showBoing(x, y - 28, 'BLAST OFF!');
+  playBoing('blast');
+}
+
+function bellyKick(who: Who) {
+  const belly = document.querySelector<HTMLElement>(`#${who} .belly`);
+  if (!belly) return;
+  belly.classList.remove('kick');
+  void belly.offsetWidth;
+  belly.classList.add('kick');
+  window.setTimeout(() => belly.classList.remove('kick'), 320);
+}
+
+function launchBellyFlight() {
+  state.flying = true;
+  sendBtn.disabled = true;
+  sendBtn.classList.add('busy');
+  sendLabel.textContent = 'hold on…';
+
+  blastBurst('sam');
+  window.setTimeout(() => blastBurst('dario'), 240);
+
+  flight = launchFlight({
+    onCollision: (x, y, kind) => {
+      spawnSplash(x, y);
+      showBoing(
+        x,
+        y,
+        kind === 'pair' ? 'BONK!' : kind === 'kick' ? 'WHEE!' : 'BOING!',
+      );
+      playBoing(kind);
+    },
+    onDone: () => {
+      flight = null;
+      state.flying = false;
+      bellyMl = 0;
+      updateBelly();
+      sendBtn.disabled = false;
+      sendBtn.classList.remove('busy');
+      sendLabel.textContent = 'drop it';
+      renderScore();
+      if (!isCompact()) input.focus();
+    },
+  });
+}
 
 /* ---------- score ---------- */
 
@@ -319,6 +400,38 @@ function playGulp(who: Who) {
   osc.stop(t + 0.19);
 }
 
+type CollisionKind = 'wall' | 'pair' | 'kick' | 'blast';
+
+let lastBoingAt = -1;
+
+function playBoing(kind: CollisionKind) {
+  if (!state.soundOn || !audio) return;
+  const t = audio.currentTime;
+  if (kind !== 'blast' && t - lastBoingAt < 0.045) return;
+  lastBoingAt = t;
+
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  const profile =
+    kind === 'blast'
+      ? { type: 'sawtooth' as OscillatorType, from: 180, to: 42, dur: 0.5, peak: 0.09 }
+      : kind === 'pair'
+        ? { type: 'square' as OscillatorType, from: 520, to: 300, dur: 0.16, peak: 0.06 }
+        : kind === 'kick'
+          ? { type: 'triangle' as OscillatorType, from: 340, to: 720, dur: 0.16, peak: 0.055 }
+          : { type: 'sine' as OscillatorType, from: 220, to: 96, dur: 0.2, peak: 0.075 };
+
+  osc.type = profile.type;
+  osc.frequency.setValueAtTime(profile.from, t);
+  osc.frequency.exponentialRampToValueAtTime(profile.to, t + profile.dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(profile.peak, t + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + profile.dur);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + profile.dur + 0.02);
+}
+
 /* ---------- animation ---------- */
 
 const gulpTimeouts = new Map<Who, number>();
@@ -398,6 +511,9 @@ function landDrop(d: Drop) {
 
   spawnSplash(d.p1.x, d.p1.y);
   triggerGulp(d.who);
+  bellyMl += d.value;
+  updateBelly();
+  bellyKick(d.who);
   if (landed >= totalDrops) finishRun(d.run);
 }
 
@@ -425,8 +541,8 @@ function tick(now: number) {
   }
 
   splashes = splashes.filter((s) => {
-    const elapsed = (now - s.t0) / 1000;
-    const st = elapsed / 0.55;
+    const elapsed = Math.max(0, (now - s.t0) / 1000);
+    const st = Math.min(1, elapsed / 0.55);
     if (st >= 1) return false;
     drawSplash(s, st, elapsed);
     return true;
@@ -544,6 +660,18 @@ function finishRun(run: number) {
   renderScore();
 
   if (wasNearBottom) scrollToBottom('smooth');
+
+  if (bellyFullness(bellyMl) >= 0.995) {
+    if (prefersReducedMotion()) {
+      blastBurst('sam');
+      bellyMl = 0;
+      updateBelly();
+    } else {
+      launchBellyFlight();
+      return;
+    }
+  }
+
   if (!isCompact()) input.focus();
 }
 
@@ -866,6 +994,11 @@ function submitPrompt(raw: string) {
 }
 
 function resetSession() {
+  flight?.cancel();
+  flight = null;
+  state.flying = false;
+  bellyMl = 0;
+  updateBelly();
   runId += 1;
   activeDrops = [];
   splashes = [];
@@ -907,7 +1040,7 @@ form.addEventListener('submit', (event) => {
     input.focus();
     return;
   }
-  if (state.pouring) return;
+  if (state.pouring || state.flying) return;
   ensureAudio();
   submitPrompt(text);
 });
@@ -915,7 +1048,7 @@ form.addEventListener('submit', (event) => {
 input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    if (!state.pouring) form.requestSubmit();
+    if (!state.pouring && !state.flying) form.requestSubmit();
   }
 });
 input.addEventListener('input', () => {
@@ -925,7 +1058,7 @@ input.addEventListener('input', () => {
 
 document.querySelectorAll<HTMLButtonElement>('.suggestion').forEach((btn) => {
   btn.addEventListener('click', () => {
-    if (state.pouring) return;
+    if (state.pouring || state.flying) return;
     const text = btn.dataset.prompt ?? btn.textContent ?? '';
     ensureAudio();
     submitPrompt(text);

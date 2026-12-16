@@ -1156,6 +1156,11 @@ h1 {
   align-items: flex-end;
   justify-content: space-between;
   pointer-events: none;
+  --belly: 0;
+}
+
+.critters.flying-active {
+  z-index: 38;
 }
 
 .critter {
@@ -1168,7 +1173,122 @@ h1 {
   position: relative;
   width: 100%;
   transform-origin: 50% 100%;
+  scale: calc(1 + var(--belly) * 0.045);
   animation: idleBreathe 4.6s ease-in-out infinite;
+}
+
+.belly {
+  position: absolute;
+  left: var(--bx, 53%);
+  top: var(--by, 77%);
+  width: var(--bw, 33%);
+  height: var(--bh, 29%);
+  z-index: 2;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 66% 72%, rgba(255, 255, 255, 0.2) 0 4%, rgba(255, 255, 255, 0) 13%),
+    radial-gradient(circle at 73% 55%, rgba(255, 255, 255, 0.16) 0 3%, rgba(255, 255, 255, 0) 10%),
+    radial-gradient(circle at 26% 30%, rgba(190, 233, 247, 0.55) 0 12%, rgba(190, 233, 247, 0) 34%),
+    linear-gradient(160deg, #7cc4dd 0%, #3b8fbd 45%, #2f7fa8 100%);
+  box-shadow:
+    inset -5px -7px 0 rgba(21, 21, 21, 0.14),
+    inset 4px 5px 0 rgba(255, 255, 255, 0.16);
+  transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
+  transform-origin: 50% 65%;
+  opacity: clamp(0, calc(var(--belly) * 4), 1);
+  transition:
+    transform 0.34s ease,
+    opacity 0.3s ease;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.belly::before {
+  content: '';
+  position: absolute;
+  left: 20%;
+  top: 15%;
+  width: 21%;
+  height: 15%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  transform: rotate(-18deg);
+}
+
+.belly::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 18%;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.sam .belly {
+  --bx: 53%;
+  --by: 77%;
+  --bw: 33%;
+  --bh: 29%;
+}
+
+.dario .belly {
+  --bx: 52.5%;
+  --by: 78%;
+  --bw: 34%;
+  --bh: 29%;
+}
+
+.critters.belly-full .belly {
+  animation: bellyShake 0.34s ease-in-out infinite;
+}
+
+.belly.kick {
+  animation: bellyKick 0.3s ease;
+}
+
+.critter.flying {
+  position: fixed;
+  left: 0;
+  top: 0;
+  margin: 0;
+  height: auto;
+  width: var(--flyw);
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.critter.flying figcaption,
+.critter.flying .bubble {
+  display: none;
+}
+
+.critter.flying .critter-art {
+  animation: none;
+}
+
+.critter.flying .critter-art.flight-hit {
+  animation: flightHit 0.28s ease;
+}
+
+.boing {
+  position: fixed;
+  z-index: 36;
+  padding: 2px 8px;
+  background: var(--acid);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: boingPop 0.9s ease-out forwards;
 }
 
 .dario .critter-art {
@@ -1811,6 +1931,68 @@ figcaption {
   }
 }
 
+@keyframes bellyKick {
+  0% {
+    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
+  }
+  38% {
+    transform: translate(-50%, -53%) scale(calc(0.34 + var(--belly) * 1.14));
+  }
+  70% {
+    transform: translate(-50%, -49%) scale(calc(0.23 + var(--belly) * 1.01));
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03));
+  }
+}
+
+@keyframes bellyShake {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(calc(0.25 + var(--belly) * 1.03)) rotate(0deg);
+  }
+  30% {
+    transform: translate(-52%, -49%) scale(calc(0.28 + var(--belly) * 1.06)) rotate(-3deg);
+  }
+  70% {
+    transform: translate(-48%, -51%) scale(calc(0.28 + var(--belly) * 1.06)) rotate(3deg);
+  }
+}
+
+@keyframes flightHit {
+  0% {
+    transform: scale(1, 1);
+  }
+  35% {
+    transform: scale(1.08, 0.92);
+  }
+  68% {
+    transform: scale(0.95, 1.05);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes boingPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(-7deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12) rotate(3deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -65%) scale(1) rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -105%) scale(0.9) rotate(4deg);
+  }
+}
+
 /* ---------- medium widths ---------- */
 
 @media (max-width: 1280px) {
@@ -2308,7 +2490,10 @@ figcaption {
   .msg.flash .user-bubble,
   .scoreboard.pulse,
   .score-fly,
-  #glass-water-level {
+  #glass-water-level,
+  .critters.belly-full .belly,
+  .critter.flying .critter-art.flight-hit,
+  .boing {
     animation: none !important;
     transition: none !important;
   }
