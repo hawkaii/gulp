@@ -1265,72 +1265,99 @@ h1 {
   animation: idleBreathe 4.6s ease-in-out infinite;
 }
 
-.belly {
+.critter-art img {
+  position: relative;
+  z-index: 0;
+}
+
+/* the shirt rides up over a growing belly */
+.belly-bulge {
   position: absolute;
-  left: var(--bx, 50%);
-  top: var(--by, 57%);
-  width: var(--bw, 62%);
-  height: var(--bh, 34%);
+  left: 50%;
+  bottom: 12%;
   z-index: 2;
-  border: 2.5px solid var(--ink);
-  border-radius: 50% 50% 47% 47% / 42% 42% 58% 58%;
-  background:
-    radial-gradient(ellipse 40% 30% at 33% 20%, rgba(255, 255, 255, 0.28) 0 30%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(ellipse 100% 62% at 50% 96%, #e2a078 0 24%, rgba(226, 160, 120, 0) 100%),
-    radial-gradient(ellipse 120% 90% at 50% 44%, #f8c9a4 0 30%, rgba(248, 201, 164, 0) 100%),
-    linear-gradient(180deg, rgba(21, 21, 21, 0.07) 0%, rgba(21, 21, 21, 0) 16%),
-    var(--skin, #f4b98f);
-  box-shadow:
-    inset -8px -6px 0 rgba(21, 21, 21, 0.07),
-    inset 3px 4px 0 rgba(255, 255, 255, 0.16);
-  transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
+  width: 76%;
+  height: 34%;
+  transform: translateX(-50%) scale(calc(0.28 + var(--belly) * 0.72));
   transform-origin: 50% 100%;
-  opacity: clamp(0, calc((var(--belly) - 0.12) * 5), 1);
+  border: 2.5px solid var(--ink);
+  border-radius: 50% 50% 46% 46% / 45% 45% 55% 55%;
+  background:
+    radial-gradient(ellipse 60% 40% at 38% 20%, rgba(255, 255, 255, 0.32) 0 40%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 85% 50% at 50% 100%, #e2a078 0 35%, rgba(226, 160, 120, 0) 100%),
+    var(--skin, #f4b98f);
+  box-shadow: inset -8px -6px 0 rgba(21, 21, 21, 0.07);
+  opacity: clamp(0, calc((var(--belly) - 0.03) * 8), 1);
   transition:
     transform 0.34s ease,
     opacity 0.3s ease;
   pointer-events: none;
-  overflow: hidden;
 }
 
-.belly::before {
+.belly-bulge::after {
   content: '';
   position: absolute;
-  left: 53%;
-  top: 57%;
-  width: 10%;
-  height: 13%;
+  left: 51%;
+  top: 46%;
+  width: 9%;
+  height: 15%;
   border-radius: 50%;
-  border: 1.8px solid rgba(21, 21, 21, 0.6);
+  border: 2px solid rgba(21, 21, 21, 0.55);
   border-top-color: transparent;
   border-left-color: transparent;
   transform: rotate(-12deg);
+  opacity: clamp(0, calc((var(--belly) - 0.2) * 4), 1);
 }
 
-.belly::after {
-  content: '';
+.belly-skin {
   position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: 8%;
-  height: 15%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(21, 21, 21, 0.1), rgba(21, 21, 21, 0) 70%);
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
-.sam .belly {
+.sam .belly-skin {
+  -webkit-mask-image: url('/art/sam.webp');
+  mask-image: url('/art/sam.webp');
+}
+
+.dario .belly-skin {
+  -webkit-mask-image: url('/art/dario.webp');
+  mask-image: url('/art/dario.webp');
+}
+
+.belly-fill {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: calc(88% - var(--belly) * 10%);
+  bottom: 12%;
+  background: var(--skin, #f4b98f);
+  opacity: clamp(0, calc((var(--belly) - 0.02) * 8), 1);
+  transition:
+    top 0.34s ease,
+    opacity 0.3s ease;
+}
+
+.sam .belly-bulge,
+.sam .belly-fill {
   --skin: #f4b98f;
 }
 
-.dario .belly {
+.dario .belly-bulge,
+.dario .belly-fill {
   --skin: #f5b689;
 }
 
-.critters.belly-full .belly {
+.critters.belly-full .belly-bulge {
   animation: bellyShake 0.34s ease-in-out infinite;
 }
 
-.belly.kick {
+.belly-bulge.kick {
   animation: bellyKick 0.3s ease;
 }
 
@@ -2018,29 +2045,29 @@ figcaption {
 
 @keyframes bellyKick {
   0% {
-    transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
+    transform: translateX(-50%) scale(calc(0.28 + var(--belly) * 0.72));
   }
   38% {
-    transform: translate(-50%, -2%) scale(calc(0.2 + var(--belly) * 0.9));
+    transform: translateX(-50%) translateY(-1.5%) scale(calc(0.36 + var(--belly) * 0.8));
   }
   70% {
-    transform: translate(-50%, 1%) scale(calc(0.12 + var(--belly) * 0.8));
+    transform: translateX(-50%) translateY(0.5%) scale(calc(0.26 + var(--belly) * 0.7));
   }
   100% {
-    transform: translate(-50%, 0) scale(calc(0.12 + var(--belly) * 0.74));
+    transform: translateX(-50%) scale(calc(0.28 + var(--belly) * 0.72));
   }
 }
 
 @keyframes bellyShake {
   0%,
   100% {
-    transform: translate(-50%, 0) scale(calc(0.14 + var(--belly) * 0.82)) rotate(0deg);
+    transform: translateX(-50%) scale(calc(0.28 + var(--belly) * 0.72)) rotate(0deg);
   }
   30% {
-    transform: translate(-52%, -1%) scale(calc(0.17 + var(--belly) * 0.86)) rotate(-2deg);
+    transform: translateX(-52%) scale(calc(0.32 + var(--belly) * 0.76)) rotate(-2deg);
   }
   70% {
-    transform: translate(-48%, 1%) scale(calc(0.17 + var(--belly) * 0.86)) rotate(2deg);
+    transform: translateX(-48%) scale(calc(0.32 + var(--belly) * 0.76)) rotate(2deg);
   }
 }
 
@@ -2571,7 +2598,9 @@ figcaption {
   .scoreboard.pulse,
   .score-fly,
   #glass-water-level,
-  .critters.belly-full .belly,
+  .critters.belly-full .belly-bulge,
+  .belly-bulge,
+  .belly-fill,
   .critter.flying .critter-art.flight-hit,
   .boing {
     animation: none !important;

@@ -170,7 +170,7 @@ function updateBelly() {
 }
 
 function bellyCenter(who: Who): Point {
-  const el = document.querySelector<HTMLElement>(`#${who} .belly`);
+  const el = document.querySelector<HTMLElement>(`#${who} .belly-bulge`);
   if (!el) return getMouthPoint(who);
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -196,7 +196,7 @@ function blastBurst(who: Who) {
 }
 
 function bellyKick(who: Who) {
-  const belly = document.querySelector<HTMLElement>(`#${who} .belly`);
+  const belly = document.querySelector<HTMLElement>(`#${who} .belly-bulge`);
   if (!belly) return;
   belly.classList.remove('kick');
   void belly.offsetWidth;
