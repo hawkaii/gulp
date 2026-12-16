@@ -458,6 +458,11 @@ function ensureAudio() {
   if (audio && audio.state === 'suspended') void audio.resume();
 }
 
+// Browsers block autoplay until the first tap or key press. Unlock audio on
+// any gesture so replay and normal play get sound without extra clicks.
+document.addEventListener('pointerdown', ensureAudio, { capture: true });
+document.addEventListener('keydown', ensureAudio, { capture: true });
+
 function playGulp(who: Who) {
   if (!state.soundOn || !audio) return;
   const t = audio.currentTime;
@@ -1847,6 +1852,7 @@ async function initReplay() {
     input.placeholder = 'Simulating imported session…';
     autoGrow();
     replayRunning = true;
+    ensureAudio();
     updateReplayControls();
     window.setTimeout(() => {
       if (replayRunning) injectNextReplayEvent();
