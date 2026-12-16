@@ -120,6 +120,23 @@
         </div>
       </div>
 
+      <section class="import-banner" aria-labelledby="import-banner-title">
+        <div class="import-banner-copy">
+          <p class="import-kicker"><span class="kicker-dot"></span> real coding sessions</p>
+          <h2 id="import-banner-title">Add your sessions to <em>simulate</em></h2>
+          <p class="import-sub">Claude Code · Codex · OpenCode — tokens and thinking become water.</p>
+        </div>
+        <div class="import-banner-action">
+          <svg class="import-arrow" viewBox="0 0 74 46" aria-hidden="true">
+            <path d="M6 8 C 18 30, 38 38, 62 31" />
+            <path d="M48 20 L64 31 L50 42" />
+          </svg>
+          <button class="import-open" id="import-open" type="button">
+            import sessions <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+
       <div class="composer-wrap">
         <form class="composer" id="prompt-form" autocomplete="off" novalidate>
           <label for="prompt" class="sr-only">Your prompt</label>
@@ -339,6 +356,76 @@
         </form>
         <p class="handle-error" id="handle-error" role="alert"></p>
         <button class="handle-skip-link" id="handle-skip" type="button">skip for now</button>
+      </section>
+    </div>
+
+    <div class="modal-scrim import-scrim" id="import-modal" hidden>
+      <section class="import-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+        <button class="modal-close" id="import-close" type="button" aria-label="Close import">×</button>
+        <p class="handle-kicker">real session</p>
+        <h2 id="import-title">Pour a real session.</h2>
+        <p class="handle-copy">
+          Drop Claude Code, Codex or OpenCode exports. Gulp reads tokens and thinking, then estimates water,
+          power and CO₂. Files stay in this browser tab.
+        </p>
+
+        <div class="import-drop" id="import-drop">
+          <input
+            class="sr-only"
+            id="import-files"
+            type="file"
+            accept=".jsonl,.json,.txt,application/json"
+            multiple
+          />
+          <div class="import-drop-copy">
+            <strong>Drop session files here</strong>
+            <span>or pick them from your disk</span>
+          </div>
+          <button class="reset-btn import-choose" id="import-choose" type="button">choose files</button>
+        </div>
+
+        <div class="import-paste-row">
+          <label class="sr-only" for="import-paste">Paste an export</label>
+          <textarea
+            id="import-paste"
+            rows="2"
+            placeholder="Or paste an opencode export JSON / JSONL here"
+            spellcheck="false"
+          ></textarea>
+          <button class="ghost-btn import-paste-btn" id="import-paste-btn" type="button">read pasted</button>
+        </div>
+
+        <label class="import-toggle">
+          <input type="checkbox" id="import-cache-full" />
+          <span>count cached input at full rate (default 0.25×)</span>
+        </label>
+
+        <p class="import-status" id="import-status" role="status" aria-live="polite"></p>
+
+        <div class="import-results" id="import-results" hidden>
+          <div class="import-totals" id="import-totals"></div>
+          <div class="import-list" id="import-list"></div>
+        </div>
+
+        <details class="import-help">
+          <summary>Where do I get my session files?</summary>
+          <ul>
+            <li>
+              <strong>Claude Code:</strong> <code>~/.claude/projects/&lt;project&gt;/*.jsonl</code>
+            </li>
+            <li>
+              <strong>Codex:</strong> <code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>
+            </li>
+            <li>
+              <strong>OpenCode:</strong> <code>opencode export &lt;session-id&gt; &gt; session.json</code>
+            </li>
+          </ul>
+        </details>
+
+        <div class="import-actions">
+          <button class="ghost-btn" id="import-copy" type="button" disabled>copy summary</button>
+          <button class="reset-btn" id="import-done" type="button">done</button>
+        </div>
       </section>
     </div>
 

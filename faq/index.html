@@ -158,6 +158,25 @@
         </section>
 
         <section class="qa">
+          <h2><span class="q-tag">Q</span>Can I import my Claude Code, Codex or OpenCode sessions?</h2>
+          <p>
+            Yes. Use the green <strong>import sessions</strong> card in the chat. Drop export files or paste an
+            <code>opencode export</code> JSON. Gulp reads them in your browser only and nothing is uploaded.
+            It totals the tokens and thinking, then estimates water, power and CO₂.
+          </p>
+        </section>
+
+        <section class="qa">
+          <h2><span class="q-tag">Q</span>How does the importer count tokens and thinking?</h2>
+          <p>
+            Active tokens are fresh input + cache write + 25% of cached input + output + separate thinking. Turn
+            on the full-rate toggle to count cached input at 100%. Claude Code and Codex report thinking inside
+            output, so it is not counted twice. OpenCode reports reasoning separately. The same 1,210-token
+            anchor is used for every model, so imported numbers are estimates too.
+          </p>
+        </section>
+
+        <section class="qa">
           <h2><span class="q-tag">Q</span>Can I cheat the leaderboard?</h2>
           <p>
             Yes, a little. The score comes from your browser, so it is an honor system. The server checks the

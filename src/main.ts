@@ -9,14 +9,17 @@ import '@fontsource/caveat/600.css';
 import './style.css';
 
 import {
+  CACHE_READ_FACTOR,
   compareWater,
   effortLabel,
   estimatePrompt,
   formatCo2,
   formatMl,
   formatWh,
+  tokensToEstimate,
   type Estimate,
 } from './estimate';
+import { parseSessionFile, type ParsedSession } from './session-parse';
 import {
   DEFAULT_MODEL_ID,
   MODELS,
@@ -1149,6 +1152,7 @@ billModal.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (!importModal.hidden) closeImportModal();
     if (!handleModal.hidden) closeHandleModal();
     if (!billModal.hidden) closeBill();
     setInfoOpen(false);
@@ -1292,6 +1296,277 @@ soundBtn.addEventListener('click', () => {
       osc.start(t);
       osc.stop(t + 0.14);
     }
+  }
+});
+
+/* ---------- session import ---------- */
+
+const importModal = $<HTMLElement>('#import-modal');
+const importOpenBtn = $<HTMLButtonElement>('#import-open');
+const importCloseBtn = $<HTMLButtonElement>('#import-close');
+const importDoneBtn = $<HTMLButtonElement>('#import-done');
+const importDrop = $<HTMLElement>('#import-drop');
+const importFiles = $<HTMLInputElement>('#import-files');
+const importChoose = $<HTMLButtonElement>('#import-choose');
+const importPaste = $<HTMLTextAreaElement>('#import-paste');
+const importPasteBtn = $<HTMLButtonElement>('#import-paste-btn');
+const importCacheFull = $<HTMLInputElement>('#import-cache-full');
+const importStatus = $<HTMLElement>('#import-status');
+const importResults = $<HTMLElement>('#import-results');
+const importTotals = $<HTMLElement>('#import-totals');
+const importList = $<HTMLElement>('#import-list');
+const importCopy = $<HTMLButtonElement>('#import-copy');
+
+let importedSessions: ParsedSession[] = [];
+let importErrors: string[] = [];
+
+function setImportStatus(text: string, tone: 'idle' | 'ok' | 'err' = 'idle') {
+  importStatus.textContent = text;
+  importStatus.dataset.tone = tone;
+}
+
+function fmtInt(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+function importFactor(): number {
+  return importCacheFull.checked ? 1 : CACHE_READ_FACTOR;
+}
+
+function glassText(ml: number): string {
+  const glasses = ml / 250;
+  const value = glasses < 0.1 ? glasses.toFixed(3) : glasses.toFixed(2);
+  return `${value} × 250 mL glass`;
+}
+
+function addImportText(fileName: string, text: string) {
+  try {
+    importedSessions.push(parseSessionFile(fileName, text));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'could not read';
+    importErrors.push(`${fileName}: ${reason}`);
+  }
+}
+
+async function readImportFiles(fileList: FileList | File[]) {
+  const files = Array.from(fileList);
+  if (files.length === 0) return;
+  setImportStatus(`Reading ${files.length} file${files.length === 1 ? '' : 's'}…`);
+  for (const file of files) {
+    try {
+      addImportText(file.name, await file.text());
+    } catch {
+      importErrors.push(`${file.name}: could not read file`);
+    }
+  }
+  importFiles.value = '';
+  renderImportResults();
+}
+
+function statCard(label: string, value: string, main = false): HTMLElement {
+  const node = document.createElement('div');
+  node.className = main ? 'import-stat is-main' : 'import-stat';
+  const l = document.createElement('span');
+  l.textContent = label;
+  const v = document.createElement('strong');
+  v.textContent = value;
+  node.append(l, v);
+  return node;
+}
+
+function tokenRow(dl: HTMLElement, label: string, value: string, total = false) {
+  const dt = document.createElement('dt');
+  dt.textContent = label;
+  const dd = document.createElement('dd');
+  dd.textContent = value;
+  if (total) {
+    dt.className = 'is-total';
+    dd.className = 'is-total';
+  }
+  dl.append(dt, dd);
+}
+
+function renderImportResults() {
+  const factor = importFactor();
+  importTotals.replaceChildren();
+  importList.replaceChildren();
+
+  if (importedSessions.length === 0) {
+    importResults.hidden = true;
+    importCopy.disabled = true;
+    if (importErrors.length > 0) setImportStatus(importErrors.join(' · '), 'err');
+    return;
+  }
+
+  importResults.hidden = false;
+  importCopy.disabled = false;
+
+  const reports = importedSessions.map((session) => ({
+    session,
+    water: tokensToEstimate(session.usage, factor),
+  }));
+  reports.sort((a, b) => b.water.waterMl - a.water.waterMl);
+
+  const totals = reports.reduce(
+    (acc, r) => {
+      acc.ml += r.water.waterMl;
+      acc.wh += r.water.wh;
+      acc.co2 += r.water.co2G;
+      acc.tokens += r.water.activeTokens;
+      return acc;
+    },
+    { ml: 0, wh: 0, co2: 0, tokens: 0 },
+  );
+
+  importTotals.append(
+    statCard('water', `${formatMl(totals.ml)} mL`, true),
+    statCard('active tokens', fmtInt(totals.tokens)),
+    statCard('glasses', (totals.ml / 250).toFixed(2)),
+    statCard('electricity', `${formatWh(totals.wh)} Wh`),
+    statCard('CO₂', `${formatCo2(totals.co2)} g`),
+    statCard('balloon blasts', String(Math.floor(totals.ml / 20))),
+  );
+
+  for (const { session, water } of reports) {
+    const details = document.createElement('details');
+    details.className = 'import-session';
+
+    const summary = document.createElement('summary');
+    const badge = document.createElement('span');
+    badge.className = 'import-badge';
+    badge.dataset.provider = session.provider;
+    badge.textContent = session.providerLabel;
+    const name = document.createElement('span');
+    name.className = 'import-session-name';
+    name.textContent = session.name;
+    const ml = document.createElement('span');
+    ml.className = 'import-session-ml';
+    ml.textContent = `${formatMl(water.waterMl)} mL`;
+    summary.append(badge, name, ml);
+
+    const body = document.createElement('div');
+    body.className = 'import-session-body';
+
+    const meta = document.createElement('p');
+    meta.className = 'import-session-meta';
+    meta.textContent = [
+      session.model,
+      session.date,
+      `${session.prompts} prompt${session.prompts === 1 ? '' : 's'}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const dl = document.createElement('dl');
+    dl.className = 'import-token-grid';
+    tokenRow(dl, 'fresh input', fmtInt(session.usage.freshInput));
+    tokenRow(
+      dl,
+      'cached input',
+      `${fmtInt(session.usage.cacheRead)} (${factor === 1 ? '1×' : `${factor}×`})`,
+    );
+    if (session.usage.cacheWrite > 0) {
+      tokenRow(dl, 'cache write', fmtInt(session.usage.cacheWrite));
+    }
+    tokenRow(dl, 'output', fmtInt(session.usage.output));
+    if (session.usage.thinking > 0) {
+      tokenRow(dl, 'thinking', fmtInt(session.usage.thinking));
+    } else if (session.usage.reasoningIncluded) {
+      tokenRow(dl, 'thinking (in output)', fmtInt(session.usage.reasoningIncluded));
+    }
+    tokenRow(dl, 'active tokens', fmtInt(water.activeTokens), true);
+    tokenRow(dl, 'electricity', `${formatWh(water.wh)} Wh`);
+    tokenRow(dl, 'CO₂', `${formatCo2(water.co2G)} g`);
+    tokenRow(dl, 'glass', glassText(water.waterMl));
+
+    body.append(meta, dl);
+    details.append(summary, body);
+    importList.append(details);
+  }
+
+  const parts = [`${importedSessions.length} session${importedSessions.length === 1 ? '' : 's'} read`];
+  if (importErrors.length > 0) parts.push(`${importErrors.length} skipped: ${importErrors.join(' · ')}`);
+  setImportStatus(parts.join(' · '), importErrors.length > 0 ? 'err' : 'ok');
+}
+
+function importSummaryText(): string {
+  const factor = importFactor();
+  const reports = importedSessions.map((session) => ({
+    session,
+    water: tokensToEstimate(session.usage, factor),
+  }));
+  const ml = reports.reduce((sum, r) => sum + r.water.waterMl, 0);
+  const lines = [
+    'GULP — imported AI sessions',
+    `${reports.length} session${reports.length === 1 ? '' : 's'} · ${formatMl(ml)} mL · ${(ml / 250).toFixed(2)} × 250 mL glass`,
+    '',
+  ];
+  for (const { session, water } of reports) {
+    lines.push(
+      `${session.providerLabel} · ${session.name} · ${session.model} · ${formatMl(water.waterMl)} mL · ${fmtInt(water.activeTokens)} active tokens`,
+    );
+  }
+  lines.push('', `Estimates from the OpenAI July 2026 anchor; cached input at ${factor === 1 ? '1×' : `${factor}×`}.`);
+  return lines.join('\n');
+}
+
+function openImportModal() {
+  importModal.hidden = false;
+  setImportStatus(
+    importedSessions.length > 0
+      ? `${importedSessions.length} session${importedSessions.length === 1 ? '' : 's'} loaded.`
+      : '',
+    importedSessions.length > 0 ? 'ok' : 'idle',
+  );
+  importCloseBtn.focus();
+}
+
+function closeImportModal() {
+  importModal.hidden = true;
+}
+
+importOpenBtn.addEventListener('click', openImportModal);
+importCloseBtn.addEventListener('click', closeImportModal);
+importDoneBtn.addEventListener('click', closeImportModal);
+importModal.addEventListener('click', (event) => {
+  if (event.target === importModal) closeImportModal();
+});
+importChoose.addEventListener('click', () => importFiles.click());
+importFiles.addEventListener('change', () => {
+  if (importFiles.files) void readImportFiles(importFiles.files);
+});
+importDrop.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  importDrop.classList.add('is-dragover');
+});
+importDrop.addEventListener('dragleave', () => importDrop.classList.remove('is-dragover'));
+importDrop.addEventListener('drop', (event) => {
+  event.preventDefault();
+  importDrop.classList.remove('is-dragover');
+  const files = event.dataTransfer?.files;
+  if (files && files.length > 0) void readImportFiles(files);
+});
+importPasteBtn.addEventListener('click', () => {
+  const text = importPaste.value.trim();
+  if (!text) {
+    setImportStatus('Paste an export first.', 'err');
+    importPaste.focus();
+    return;
+  }
+  addImportText('pasted-session', text);
+  importPaste.value = '';
+  renderImportResults();
+});
+importCacheFull.addEventListener('change', () => {
+  if (importedSessions.length > 0) renderImportResults();
+});
+importCopy.addEventListener('click', async () => {
+  if (importedSessions.length === 0) return;
+  try {
+    await navigator.clipboard.writeText(importSummaryText());
+    setImportStatus('Summary copied to clipboard.', 'ok');
+  } catch {
+    setImportStatus('Could not copy to the clipboard.', 'err');
   }
 });
 

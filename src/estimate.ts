@@ -29,6 +29,50 @@ const CO2_PER_TOKEN = ANCHOR.co2G / ANCHOR.tokens;
 const GRID_ML_PER_WH = ANCHOR.gridMl / ANCHOR.wh;
 const CO2_PER_WH = ANCHOR.co2G / ANCHOR.wh;
 
+/** Default discount for cached input tokens. A cache read costs much less compute. */
+export const CACHE_READ_FACTOR = 0.25;
+
+export type TokenTotals = {
+  freshInput: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+  thinking: number;
+};
+
+export type TokenWater = {
+  activeTokens: number;
+  wh: number;
+  gridMl: number;
+  onsiteMl: number;
+  waterMl: number;
+  co2G: number;
+};
+
+/** Estimate water, power and CO2 from raw session token totals. */
+export function tokensToEstimate(
+  tokens: TokenTotals,
+  cacheReadFactor: number = CACHE_READ_FACTOR,
+): TokenWater {
+  const active =
+    Math.max(0, tokens.freshInput) +
+    Math.max(0, tokens.cacheWrite) +
+    Math.max(0, tokens.cacheRead) * cacheReadFactor +
+    Math.max(0, tokens.output) +
+    Math.max(0, tokens.thinking);
+  const wh = active * WH_PER_TOKEN;
+  const gridMl = active * GRID_ML_PER_TOKEN;
+  const onsiteMl = active * ONSITE_ML_PER_TOKEN;
+  return {
+    activeTokens: Math.round(active),
+    wh,
+    gridMl,
+    onsiteMl,
+    waterMl: gridMl + onsiteMl,
+    co2G: active * CO2_PER_TOKEN,
+  };
+}
+
 export type TaskKind = 'quick' | 'explain' | 'creative' | 'code' | 'research' | 'build' | 'agentic';
 
 type TaskProfile = {
