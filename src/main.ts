@@ -1063,12 +1063,11 @@ const AGENT_UPLOAD_VERSION = '1.0.0';
 function buildAgentPrompt(): string {
   const origin = window.location.origin;
   return [
-    'After you finish the task in this session, run this command as your last step and show me the link it prints:',
+    'Run this command now and show me the link and water line it prints:',
     '',
     `npx -y --package=${origin}/agent/gulp-upload-${AGENT_UPLOAD_VERSION}.tgz gulp-upload --endpoint ${origin}`,
     '',
-    'If it picks the wrong agent, add `--provider claude-code`, `codex` or `opencode`.',
-    'Then show me the link and a short water-bill summary. The script reads this session locally and sends token totals and prompt text for the simulation.',
+    'If it needs permission or the sandbox blocks it, ask me first. Do not change repo files. If it fails, show me the error and stop. Do not guess the link or numbers.',
   ].join('\n');
 }
 

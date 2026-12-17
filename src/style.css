@@ -3293,6 +3293,19 @@ body.is-replay .import-banner {
   user-select: all;
 }
 
+.import-agent-hint {
+  margin: 7px 0 0;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  line-height: 1.5;
+  color: rgba(21, 21, 21, 0.7);
+}
+
+.import-agent-hint code {
+  font-family: inherit;
+  font-weight: 700;
+}
+
 .import-session-meta .logo-svg {
   width: 11px;
   height: 11px;
