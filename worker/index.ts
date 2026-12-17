@@ -86,7 +86,285 @@ type Entry = {
   ml: number;
   prompts: number;
   updatedAt: string;
+  streak?: number;
+  longest?: number;
+  lastActiveDay?: string;
 };
+
+type DailyRow = {
+  day: string;
+  player_key: string;
+  display: string;
+  anonymous: number;
+  ml: number;
+  prompts: number;
+  created_at: string;
+  updated_at: string;
+};
+
+type DailyListRow = DailyRow & {
+  current_streak: number | null;
+  longest_streak: number | null;
+};
+
+type StreakRow = {
+  player_key: string;
+  display: string;
+  anonymous: number;
+  current_streak: number;
+  longest_streak: number;
+  last_active_day: string;
+  updated_at: string;
+};
+
+type DailySeriesRow = {
+  day: string;
+  display: string;
+  anonymous: number;
+  ml: number;
+};
+
+function utcDay(ms = Date.now()): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function shiftDay(day: string, delta: number): string {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function validDay(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10) === value ? value : null;
+}
+
+function medianOf(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Math.round(median * 100) / 100;
+}
+
+function dailyEntry(row: {
+  display: string;
+  anonymous: number | boolean;
+  ml: number;
+  prompts: number;
+  updated_at: string;
+  current_streak?: number | null;
+}, rank: number): Entry {
+  const entry: Entry = {
+    rank,
+    handle: row.display,
+    anonymous: Boolean(row.anonymous),
+    ml: row.ml,
+    prompts: row.prompts,
+    updatedAt: row.updated_at,
+  };
+  if (row.current_streak !== undefined && row.current_streak !== null) {
+    entry.streak = Number(row.current_streak);
+  }
+  return entry;
+}
+
+function activeStreak(row: Pick<StreakRow, 'current_streak' | 'last_active_day'>, day = utcDay()): number {
+  if (row.last_active_day === day || row.last_active_day === shiftDay(day, -1)) {
+    return Number(row.current_streak);
+  }
+  return 0;
+}
+
+function streakEntry(row: StreakRow, rank: number, day = utcDay()): Entry {
+  return {
+    rank,
+    handle: row.display,
+    anonymous: Boolean(row.anonymous),
+    ml: 0,
+    prompts: 0,
+    updatedAt: row.updated_at,
+    streak: activeStreak(row, day),
+    longest: Number(row.longest_streak),
+    lastActiveDay: row.last_active_day,
+  };
+}
+
+function resolvePlayerQuery(url: URL): { key: string; display: string; anonymous: boolean } | null {
+  const handle = cleanHandle(url.searchParams.get('handle'));
+  if (handle) return { key: handle.key, display: handle.display, anonymous: false };
+  const anonId = url.searchParams.get('anonId') ?? '';
+  const wantsAnon = url.searchParams.get('anonymous') === '1' || url.searchParams.get('anonymous') === 'true';
+  if (wantsAnon && ANON_ID_RE.test(anonId)) {
+    return { key: `anon_${anonId}`, display: 'Anonymous', anonymous: true };
+  }
+  return null;
+}
+
+async function dailyRankOf(env: Env, day: string, row: DailyRow): Promise<number> {
+  const better = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM daily_scores
+     WHERE day = ?1 AND (ml > ?2 OR (ml = ?2 AND updated_at < ?3))`,
+  )
+    .bind(day, row.ml, row.updated_at)
+    .first<{ n: number }>();
+  return Number(better?.n ?? 0) + 1;
+}
+
+async function handleDailyGet(env: Env, url: URL): Promise<Response> {
+  const dateParam = url.searchParams.get('date');
+  const day = dateParam === null ? utcDay() : validDay(dateParam);
+  if (!day) return json({ error: 'date must be YYYY-MM-DD' }, 400);
+
+  const { results } = await env.DB.prepare(
+    `SELECT d.day, d.player_key, d.display, d.anonymous, d.ml, d.prompts, d.created_at, d.updated_at,
+            s.current_streak, s.longest_streak
+     FROM daily_scores d
+     LEFT JOIN player_streaks s ON s.player_key = d.player_key
+     WHERE d.day = ?1
+     ORDER BY d.ml DESC, d.updated_at ASC
+     LIMIT ?2`,
+  )
+    .bind(day, LIST_LIMIT)
+    .all<DailyListRow>();
+  const entries = (results ?? []).map((row, index) => dailyEntry(row, index + 1));
+
+  const scoreRows = await env.DB.prepare('SELECT ml FROM daily_scores WHERE day = ?1 ORDER BY ml ASC')
+    .bind(day)
+    .all<{ ml: number }>();
+  const median = medianOf((scoreRows.results ?? []).map((row) => Number(row.ml)));
+  const totalRow = await env.DB.prepare('SELECT COUNT(*) AS n FROM daily_scores WHERE day = ?1')
+    .bind(day)
+    .first<{ n: number }>();
+
+  const seriesDays = Array.from({ length: 14 }, (_, index) => shiftDay(day, index - 13));
+  const seriesRows = await env.DB.prepare(
+    `SELECT day, display, anonymous, ml FROM daily_scores
+     WHERE day >= ?1 AND day <= ?2
+     ORDER BY day ASC, ml DESC, updated_at ASC`,
+  )
+    .bind(seriesDays[0], day)
+    .all<DailySeriesRow>();
+  const seriesMap = new Map<string, { values: number[]; top: DailySeriesRow | null }>();
+  for (const row of seriesRows.results ?? []) {
+    let item = seriesMap.get(row.day);
+    if (!item) {
+      item = { values: [], top: null };
+      seriesMap.set(row.day, item);
+    }
+    item.values.push(Number(row.ml));
+    if (!item.top) item.top = row;
+  }
+  const series = seriesDays.map((seriesDay) => {
+    const item = seriesMap.get(seriesDay);
+    return {
+      day: seriesDay,
+      median: item ? medianOf(item.values) : null,
+      count: item?.values.length ?? 0,
+      top: item?.top
+        ? {
+            handle: item.top.display,
+            anonymous: Boolean(item.top.anonymous),
+            ml: Number(item.top.ml),
+          }
+        : null,
+    };
+  });
+
+  let you: Entry | null = null;
+  let streak: { current: number; longest: number; lastActiveDay: string } | null = null;
+  const player = resolvePlayerQuery(url);
+  if (player) {
+    const streakRow = await env.DB.prepare(
+      `SELECT player_key, display, anonymous, current_streak, longest_streak, last_active_day, updated_at
+       FROM player_streaks WHERE player_key = ?1`,
+    )
+      .bind(player.key)
+      .first<StreakRow>();
+    if (streakRow) {
+      streak = {
+        current: activeStreak(streakRow, day),
+        longest: Number(streakRow.longest_streak),
+        lastActiveDay: streakRow.last_active_day,
+      };
+    }
+    const row = await env.DB.prepare(
+      `SELECT day, player_key, display, anonymous, ml, prompts, created_at, updated_at
+       FROM daily_scores WHERE day = ?1 AND player_key = ?2`,
+    )
+      .bind(day, player.key)
+      .first<DailyRow>();
+    if (row) {
+      const rank = await dailyRankOf(env, day, row);
+      you = dailyEntry({ ...row, current_streak: streak?.current ?? 0 }, rank);
+    }
+  }
+
+  return json({
+    period: 'day',
+    day,
+    entries,
+    you,
+    total: Number(totalRow?.n ?? 0),
+    top: entries[0] ?? null,
+    median,
+    series,
+    streak,
+  });
+}
+
+async function handleStreaksGet(env: Env, url: URL): Promise<Response> {
+  const today = utcDay();
+  const yesterday = shiftDay(today, -1);
+  const { results } = await env.DB.prepare(
+    `SELECT player_key, display, anonymous, current_streak, longest_streak, last_active_day, updated_at
+     FROM player_streaks
+     WHERE last_active_day IN (?1, ?2) AND current_streak > 0
+     ORDER BY current_streak DESC, longest_streak DESC, updated_at ASC
+     LIMIT ?3`,
+  )
+    .bind(today, yesterday, LIST_LIMIT)
+    .all<StreakRow>();
+  const entries = (results ?? []).map((row, index) => streakEntry(row, index + 1, today));
+  const totalRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM player_streaks WHERE last_active_day IN (?1, ?2) AND current_streak > 0',
+  )
+    .bind(today, yesterday)
+    .first<{ n: number }>();
+
+  let you: Entry | null = null;
+  const player = resolvePlayerQuery(url);
+  if (player) {
+    const row = await env.DB.prepare(
+      `SELECT player_key, display, anonymous, current_streak, longest_streak, last_active_day, updated_at
+       FROM player_streaks WHERE player_key = ?1`,
+    )
+      .bind(player.key)
+      .first<StreakRow>();
+    if (row && activeStreak(row, today) > 0) {
+      const better = await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM player_streaks
+         WHERE last_active_day IN (?4, ?5) AND current_streak > 0 AND (
+           current_streak > ?1
+           OR (current_streak = ?1 AND longest_streak > ?2)
+           OR (current_streak = ?1 AND longest_streak = ?2 AND updated_at < ?3)
+         )`,
+      )
+        .bind(row.current_streak, row.longest_streak, row.updated_at, today, yesterday)
+        .first<{ n: number }>();
+      you = streakEntry(row, Number(better?.n ?? 0) + 1, today);
+    }
+  }
+
+  return json({
+    period: 'streaks',
+    entries,
+    you,
+    total: Number(totalRow?.n ?? 0),
+  });
+}
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -457,6 +735,11 @@ async function handleSimPage(request: Request, env: Env, url: URL): Promise<Resp
 }
 
 async function handleGet(request: Request, env: Env, url: URL): Promise<Response> {
+  const period = url.searchParams.get('period');
+  if (period === 'day' || period === 'today') return handleDailyGet(env, url);
+  if (period === 'streaks') return handleStreaksGet(env, url);
+  if (period && period !== 'all') return json({ error: 'unknown period' }, 400);
+
   const { results } = await env.DB.prepare(
     'SELECT handle, display, ml, prompts, updated_at FROM scores ORDER BY ml DESC, updated_at ASC LIMIT ?1',
   )
@@ -569,6 +852,58 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
     .bind(key, display, ml, prompts, stamp)
     .run();
 
+  const day = utcDay(now);
+  const anonFlag = anonymous ? 1 : 0;
+  await env.DB.prepare(
+    `INSERT INTO daily_scores (day, player_key, display, anonymous, ml, prompts, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+     ON CONFLICT(day, player_key) DO UPDATE SET
+       display = excluded.display,
+       anonymous = excluded.anonymous,
+       ml = excluded.ml,
+       prompts = excluded.prompts,
+       updated_at = excluded.updated_at
+     WHERE excluded.ml > daily_scores.ml`,
+  )
+    .bind(day, key, display, anonFlag, ml, prompts, stamp)
+    .run();
+
+  const previousStreak = await env.DB.prepare(
+    `SELECT player_key, display, anonymous, current_streak, longest_streak, last_active_day, updated_at
+     FROM player_streaks WHERE player_key = ?1`,
+  )
+    .bind(key)
+    .first<StreakRow>();
+  let currentStreak = 1;
+  let longestStreak = 1;
+  if (previousStreak) {
+    const prevLongest = Number(previousStreak.longest_streak);
+    if (previousStreak.last_active_day === day) {
+      currentStreak = Number(previousStreak.current_streak);
+      longestStreak = prevLongest;
+    } else if (previousStreak.last_active_day === shiftDay(day, -1)) {
+      currentStreak = Number(previousStreak.current_streak) + 1;
+      longestStreak = Math.max(prevLongest, currentStreak);
+    } else {
+      currentStreak = 1;
+      longestStreak = Math.max(prevLongest, 1);
+    }
+  }
+  await env.DB.prepare(
+    `INSERT INTO player_streaks
+       (player_key, display, anonymous, current_streak, longest_streak, last_active_day, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+     ON CONFLICT(player_key) DO UPDATE SET
+       display = excluded.display,
+       anonymous = excluded.anonymous,
+       current_streak = excluded.current_streak,
+       longest_streak = excluded.longest_streak,
+       last_active_day = excluded.last_active_day,
+       updated_at = excluded.updated_at`,
+  )
+    .bind(key, display, anonFlag, currentStreak, longestStreak, day, stamp)
+    .run();
+
   const row = await env.DB.prepare(
     'SELECT handle, display, ml, prompts, updated_at FROM scores WHERE handle = ?1',
   )
@@ -577,6 +912,17 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
   if (!row) return json({ error: 'Score not saved.' }, 500);
 
   const rank = await rankOf(env, row);
+  const dailyRow = await env.DB.prepare(
+    'SELECT day, player_key, display, anonymous, ml, prompts, created_at, updated_at FROM daily_scores WHERE day = ?1 AND player_key = ?2',
+  )
+    .bind(day, key)
+    .first<DailyRow>();
+  const dailyRank = dailyRow ? await dailyRankOf(env, day, dailyRow) : 1;
+  const savedStreak = await env.DB.prepare(
+    'SELECT current_streak, longest_streak, last_active_day FROM player_streaks WHERE player_key = ?1',
+  )
+    .bind(key)
+    .first<{ current_streak: number; longest_streak: number; last_active_day: string }>();
   return json({
     rank,
     top10: rank <= 10,
@@ -587,6 +933,17 @@ async function handlePost(request: Request, env: Env): Promise<Response> {
       ml: row.ml,
       prompts: row.prompts,
       updatedAt: row.updated_at,
+    },
+    daily: {
+      day,
+      rank: dailyRank,
+      ml: dailyRow?.ml ?? ml,
+      prompts: dailyRow?.prompts ?? prompts,
+    },
+    streak: {
+      current: Number(savedStreak?.current_streak ?? currentStreak),
+      longest: Number(savedStreak?.longest_streak ?? longestStreak),
+      lastActiveDay: savedStreak?.last_active_day ?? day,
     },
   });
 }

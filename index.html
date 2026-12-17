@@ -46,6 +46,8 @@
             title="Change your X username"
             hidden
           ></button>
+          <a class="wall-day" id="wall-day" href="/leaderboard/?view=today">today —</a>
+          <a class="wall-streak" id="wall-streak" href="/leaderboard/?view=streaks" hidden></a>
           <span class="wall-sep" id="wall-sep" hidden>·</span>
           <a class="wall-top" id="wall-top" href="/leaderboard/"></a>
         </div>
@@ -346,6 +348,10 @@
               <span class="league-goal">top 10 get a shout-out</span>
             </div>
             <p class="league-msg" id="league-msg" role="status" aria-live="polite"></p>
+            <div class="league-chips" id="league-chips" hidden>
+              <span class="league-chip" id="league-today">today —</span>
+              <span class="league-chip" id="league-streak">streak —</span>
+            </div>
             <div class="league-actions">
               <button class="ghost-btn league-change" id="league-change" type="button">
                 change username

@@ -30,9 +30,32 @@
       <p class="board-kicker"><span class="kicker-dot"></span> wall of thirst</p>
       <h1>Drink more.</h1>
       <p class="board-lede">
-        The game: drink as much water as you can in one session. Every prompt fills the glass. Top 10 get a
-        shout-out with their X handle.
+        The game: drink as much water as you can in one session. Every prompt fills the glass. Today's board
+        resets at UTC midnight; all-time scores and daily streaks stay. Top 10 get a shout-out with their X
+        handle.
       </p>
+
+      <nav class="board-tabs" aria-label="Leaderboard view">
+        <button class="board-tab" type="button" data-view="today" aria-pressed="true">Today</button>
+        <button class="board-tab" type="button" data-view="all" aria-pressed="false">All-time</button>
+        <button class="board-tab" type="button" data-view="streaks" aria-pressed="false">Streaks</button>
+      </nav>
+
+      <section class="daily-chart-card" id="daily-chart-card" aria-labelledby="daily-chart-title">
+        <div class="daily-chart-head">
+          <div>
+            <p class="daily-chart-kicker">daily challenge · last 14 days</p>
+            <h2 id="daily-chart-title">Median water per player</h2>
+          </div>
+          <p class="daily-chart-stat" id="daily-chart-stat">—</p>
+        </div>
+        <div class="daily-chart" id="daily-chart"></div>
+        <div class="daily-chart-legend" aria-hidden="true">
+          <span><i class="chart-dot median"></i> daily median</span>
+          <span><i class="chart-dot top"></i> #1 today</span>
+          <span><i class="chart-dot you"></i> you today</span>
+        </div>
+      </section>
 
       <p class="board-error" id="board-error" role="status" hidden></p>
       <p class="board-empty" id="board-empty" hidden>

@@ -146,6 +146,8 @@ const handleSkip = $<HTMLButtonElement>('#handle-skip');
 const handleClose = $<HTMLButtonElement>('#handle-close');
 const headerWall = $<HTMLElement>('#header-wall');
 const wallYou = $<HTMLButtonElement>('#wall-you');
+const wallDay = $<HTMLAnchorElement>('#wall-day');
+const wallStreak = $<HTMLAnchorElement>('#wall-streak');
 const wallSep = $<HTMLElement>('#wall-sep');
 const wallTop = $<HTMLElement>('#wall-top');
 const replayBar = $<HTMLElement>('#replay-bar');
@@ -156,6 +158,9 @@ const replaySpeedBtn = $<HTMLButtonElement>('#replay-speed');
 const replayFinishBtn = $<HTMLButtonElement>('#replay-finish');
 const replayReceiptBtn = $<HTMLButtonElement>('#replay-receipt');
 const leagueMsg = $<HTMLElement>('#league-msg');
+const leagueChips = $<HTMLElement>('#league-chips');
+const leagueToday = $<HTMLElement>('#league-today');
+const leagueStreak = $<HTMLElement>('#league-streak');
 const leagueChangeBtn = $<HTMLButtonElement>('#league-change');
 
 type ReplayEvent = {
@@ -1043,6 +1048,9 @@ function storeSkipped() {
 lastHandle = loadStoredHandle();
 
 let topEntry: { handle: string; ml: number; anonymous: boolean } | null = null;
+let headerDailyRank: number | null = null;
+let headerStreakCurrent = 0;
+let headerStreakLongest = 0;
 
 function wallMl(ml: number): string {
   if (ml < 0.1) return `${ml.toFixed(3)} mL`;
@@ -1075,6 +1083,13 @@ function renderHeaderWall() {
     wallYou.innerHTML = `${anonLogoSvg()}<span>anonymous</span>`;
     wallYou.title = 'Add your X username';
   }
+  wallDay.textContent = headerDailyRank ? `today #${headerDailyRank}` : 'today —';
+  wallDay.title = headerDailyRank ? `Today's daily challenge rank: #${headerDailyRank}` : 'Daily challenge';
+  wallStreak.hidden = headerStreakCurrent <= 0;
+  if (headerStreakCurrent > 0) {
+    wallStreak.textContent = `${headerStreakCurrent}-day streak`;
+    wallStreak.title = `Current streak: ${headerStreakCurrent} day${headerStreakCurrent === 1 ? '' : 's'} · best ${headerStreakLongest} day${headerStreakLongest === 1 ? '' : 's'}`;
+  }
   wallSep.hidden = !topEntry;
   if (topEntry) {
     const score = wallMl(topEntry.ml);
@@ -1102,6 +1117,32 @@ async function refreshHeaderTop() {
   renderHeaderWall();
 }
 
+async function refreshHeaderStats() {
+  try {
+    const params = new URLSearchParams({ period: 'day' });
+    if (lastHandle) {
+      params.set('handle', lastHandle);
+    } else {
+      params.set('anonymous', '1');
+      params.set('anonId', getAnonId());
+    }
+    const res = await fetch(`/api/leaderboard?${params}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('bad response');
+    const data = (await res.json()) as {
+      you?: { rank?: number } | null;
+      streak?: { current?: number; longest?: number } | null;
+    };
+    headerDailyRank = typeof data.you?.rank === 'number' ? data.you.rank : null;
+    headerStreakCurrent = Number(data.streak?.current ?? 0);
+    headerStreakLongest = Number(data.streak?.longest ?? 0);
+  } catch {
+    headerDailyRank = null;
+    headerStreakCurrent = 0;
+    headerStreakLongest = 0;
+  }
+  renderHeaderWall();
+}
+
 function openHandleModal() {
   handleError.textContent = '';
   handleInput.value = lastHandle;
@@ -1123,8 +1164,12 @@ function saveHandleFromModal() {
   }
   lastHandle = handle;
   storeHandle(handle);
+  headerDailyRank = null;
+  headerStreakCurrent = 0;
+  headerStreakLongest = 0;
   renderHeaderWall();
   closeHandleModal();
+  void refreshHeaderStats();
   if (!billModal.hidden && state.session.prompts > 0 && !state.pouring) {
     lastPostedKey = '';
     if (postingScoreKey) postingScoreKey = '';
@@ -1203,7 +1248,13 @@ async function autoPostScore() {
       body: JSON.stringify(payload),
     });
     const data = (await res.json().catch(() => null)) as
-      | { rank?: number; top10?: boolean; error?: string }
+      | {
+          rank?: number;
+          top10?: boolean;
+          error?: string;
+          daily?: { rank?: number; day?: string; ml?: number };
+          streak?: { current?: number; longest?: number; lastActiveDay?: string };
+        }
       | null;
     if (!res.ok || !data || typeof data.rank !== 'number') {
       lastPostedKey = '';
@@ -1211,8 +1262,21 @@ async function autoPostScore() {
       return;
     }
     lastPostedKey = sig;
+    if (typeof data.daily?.rank === 'number') headerDailyRank = data.daily.rank;
+    if (typeof data.streak?.current === 'number') headerStreakCurrent = data.streak.current;
+    if (typeof data.streak?.longest === 'number') headerStreakLongest = data.streak.longest;
     renderHeaderWall();
     void refreshHeaderTop();
+    void refreshHeaderStats();
+    if (typeof data.daily?.rank === 'number' || typeof data.streak?.current === 'number') {
+      leagueChips.hidden = false;
+      leagueToday.textContent =
+        typeof data.daily?.rank === 'number' ? `today #${data.daily.rank}` : 'today —';
+      leagueStreak.textContent =
+        typeof data.streak?.current === 'number'
+          ? `${data.streak.current}-day streak`
+          : 'streak —';
+    }
     const text = anonymous
       ? `#${data.rank} on the wall as anonymous.${data.top10 ? ' Top 10!' : ' Drink more to climb.'}`
       : `#${data.rank} on the wall as @${lastHandle}.${data.top10 ? ' Top 10 shout-out!' : ' Drink more to climb.'}`;
@@ -1379,6 +1443,9 @@ function openBill() {
   if (state.session.prompts === 0 || state.pouring) return;
 
   leagueChangeBtn.textContent = lastHandle ? 'change username' : 'add username';
+  leagueChips.hidden = true;
+  leagueToday.textContent = 'today —';
+  leagueStreak.textContent = 'streak —';
   setLeagueMsg('Posting your score…');
 
   billTotalEl.textContent = formatMl(state.session.ml);
@@ -2190,6 +2257,7 @@ importProviders.innerHTML = (
 renderPipes(pipesEl);
 renderHeaderWall();
 void refreshHeaderTop();
+void refreshHeaderStats();
 if (!getReplayId() && !lastHandle && !storageSkipped()) {
   window.setTimeout(() => {
     if (handleModal.hidden) openHandleModal();

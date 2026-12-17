@@ -194,6 +194,206 @@ summary:focus-visible {
   color: rgba(21, 21, 21, 0.8);
 }
 
+.board-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.board-tab {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.board-tab:hover {
+  background: var(--sky);
+}
+
+.board-tab[aria-pressed='true'] {
+  background: var(--acid);
+}
+
+.daily-chart-card {
+  margin-bottom: 16px;
+  padding: 14px 14px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: rgba(207, 228, 238, 0.42);
+  box-shadow: 3px 3px 0 rgba(21, 21, 21, 0.25);
+}
+
+.daily-chart-card[hidden] {
+  display: none;
+}
+
+.daily-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.daily-chart-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(21, 21, 21, 0.68);
+}
+
+.daily-chart-head h2 {
+  margin: 3px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3vw, 28px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.daily-chart-stat {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--water-deep);
+  text-align: right;
+}
+
+.daily-chart {
+  margin-top: 8px;
+}
+
+.daily-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-grid {
+  stroke: rgba(21, 21, 21, 0.22);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+}
+
+.chart-axis-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  fill: rgba(21, 21, 21, 0.64);
+}
+
+.chart-axis-label.x {
+  fill: rgba(21, 21, 21, 0.72);
+}
+
+.chart-today-band {
+  fill: rgba(230, 255, 63, 0.34);
+}
+
+.chart-median-line {
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-point-median {
+  fill: var(--cream);
+  stroke: var(--water);
+  stroke-width: 2.5;
+}
+
+.chart-top-marker {
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.chart-you-marker {
+  fill: var(--acid);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.chart-marker-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.chart-marker-label.top {
+  fill: #b53a22;
+}
+
+.chart-marker-label.you {
+  paint-order: stroke;
+  stroke: var(--cream);
+  stroke-width: 3px;
+}
+
+.daily-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  color: rgba(21, 21, 21, 0.7);
+}
+
+.chart-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+
+.chart-dot.median {
+  background: var(--water);
+}
+
+.chart-dot.top {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--coral);
+  transform: rotate(45deg);
+}
+
+.chart-dot.you {
+  background: var(--acid);
+}
+
+.daily-chart-empty {
+  margin: 0;
+  padding: 28px 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: rgba(21, 21, 21, 0.68);
+}
+
 .board-error,
 .board-empty {
   margin: 0 0 14px;
@@ -660,6 +860,29 @@ summary:focus-visible {
 
   .board-find input {
     font-size: 16px;
+  }
+
+  .board-tabs {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .board-tab {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 8px;
+  }
+
+  .daily-chart-card {
+    padding: 11px 10px 8px;
+  }
+
+  .daily-chart-stat {
+    text-align: left;
+  }
+
+  .daily-chart-svg {
+    min-height: 150px;
   }
 }
 
