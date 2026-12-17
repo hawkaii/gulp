@@ -190,7 +190,6 @@ let replayData: ReplayData | null = null;
 let replayIndex = 0;
 let replayTimer = 0;
 let replayRunning = false;
-let replayStarting = false;
 let replaySpeed = 1;
 
 const state = {
@@ -1995,14 +1994,9 @@ async function initReplay() {
   }
 }
 
-replayStartBtn.addEventListener('click', async () => {
-  if (!replayMode || !replayData || replayRunning || replayStarting) return;
-  replayStarting = true;
-  replayStartBtn.disabled = true;
-  await ensureAudio();
-  replayStarting = false;
-  replayStartBtn.disabled = false;
+replayStartBtn.addEventListener('click', () => {
   if (!replayMode || !replayData || replayRunning) return;
+  void ensureAudio();
   replayStartBtn.hidden = true;
   replayRunning = true;
   updateReplayControls();
