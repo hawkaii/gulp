@@ -1,0 +1,22 @@
+{
+  "name": "gulp-upload",
+  "version": "1.0.0",
+  "description": "Upload a local Claude Code, Codex or OpenCode session to Gulp and print a share link.",
+  "type": "module",
+  "bin": {
+    "gulp-upload": "./upload.mjs"
+  },
+  "files": [
+    "upload.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hawkaii/gulp.git"
+  },
+  "homepage": "https://gulp.gradientdescent.wiki/"
+}

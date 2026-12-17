@@ -1050,13 +1050,16 @@ function wallMl(ml: number): string {
   return `${ml.toFixed(1)} mL`;
 }
 
+const AGENT_UPLOAD_VERSION = '1.0.0';
+
 function buildAgentPrompt(): string {
   const origin = window.location.origin;
   return [
     'After you finish the task in this session, run this command as your last step and show me the link it prints:',
     '',
-    `curl -sS ${origin}/agent/upload.py | python3 - --endpoint ${origin}`,
+    `npx -y --package=${origin}/agent/gulp-upload-${AGENT_UPLOAD_VERSION}.tgz gulp-upload --endpoint ${origin}`,
     '',
+    'If it picks the wrong agent, add `--provider claude-code`, `codex` or `opencode`.',
     'Then show me the link and a short water-bill summary. The script reads this session locally and sends token totals and prompt text for the simulation.',
   ].join('\n');
 }

@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/pack-agent.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pack:agent": "node scripts/pack-agent.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

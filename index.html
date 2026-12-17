@@ -438,8 +438,9 @@
           </div>
           <pre class="import-agent-prompt" id="import-agent-prompt">After you finish the task in this session, run this command as your last step and show me the link it prints:
 
-curl -sS https://gulp.gradientdescent.wiki/agent/upload.py | python3 - --endpoint https://gulp.gradientdescent.wiki
+npx -y --package=https://gulp.gradientdescent.wiki/agent/gulp-upload-1.0.0.tgz gulp-upload --endpoint https://gulp.gradientdescent.wiki
 
+If it picks the wrong agent, add `--provider claude-code`, `codex` or `opencode`.
 Then show me the link and a short water-bill summary. The script reads this session locally and sends token totals and prompt text for the simulation.</pre>
         </div>
 
