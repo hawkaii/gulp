@@ -3117,6 +3117,32 @@ body.is-replay .import-banner {
   white-space: nowrap;
 }
 
+.replay-start-btn {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--acid);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.replay-start-btn:hover:not(:disabled) {
+  background: var(--cream);
+}
+
+.replay-start-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
 .replay-btn {
   min-height: 26px;
   padding: 0 9px;

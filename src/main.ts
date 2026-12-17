@@ -154,6 +154,7 @@ const replayBar = $<HTMLElement>('#replay-bar');
 const replayProvider = $<HTMLElement>('#replay-provider');
 const replayText = $<HTMLElement>('#replay-text');
 const replayProgress = $<HTMLElement>('#replay-progress');
+const replayStartBtn = $<HTMLButtonElement>('#replay-start');
 const replaySpeedBtn = $<HTMLButtonElement>('#replay-speed');
 const replayFinishBtn = $<HTMLButtonElement>('#replay-finish');
 const replayReceiptBtn = $<HTMLButtonElement>('#replay-receipt');
@@ -189,6 +190,7 @@ let replayData: ReplayData | null = null;
 let replayIndex = 0;
 let replayTimer = 0;
 let replayRunning = false;
+let replayStarting = false;
 let replaySpeed = 1;
 
 const state = {
@@ -449,24 +451,80 @@ function drawSplash(s: Splash, st: number, elapsed: number) {
 let audio: AudioContext | null = null;
 let lastGulpAt = -1;
 
-function ensureAudio() {
+function audioIsRunning(): boolean {
+  return Boolean(audio && audio.state === 'running');
+}
+
+function syncSoundButton() {
+  const locked = state.soundOn && !audioIsRunning();
+  soundBtn.setAttribute('aria-pressed', String(state.soundOn));
+  soundBtn.textContent = state.soundOn ? (locked ? 'sound: tap' : 'sound: on') : 'sound: off';
+  soundBtn.title = !state.soundOn
+    ? 'Turn sound on'
+    : locked
+      ? 'Tap to enable sound'
+      : 'Turn sound off';
+}
+
+function ensureAudio(): Promise<void> {
   if (!audio) {
     try {
       const Ctor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctor) audio = new Ctor();
+      if (Ctor) {
+        audio = new Ctor();
+        audio.addEventListener('statechange', syncSoundButton);
+      }
     } catch {
       audio = null;
     }
   }
-  if (audio && audio.state === 'suspended') void audio.resume();
+  if (!audio) {
+    syncSoundButton();
+    return Promise.resolve();
+  }
+  if (audio.state !== 'running') {
+    return audio
+      .resume()
+      .catch(() => {})
+      .then(() => syncSoundButton());
+  }
+  syncSoundButton();
+  return Promise.resolve();
 }
 
 // Browsers block autoplay until the first tap or key press. Unlock audio on
-// any gesture so replay and normal play get sound without extra clicks.
-document.addEventListener('pointerdown', ensureAudio, { capture: true });
-document.addEventListener('keydown', ensureAudio, { capture: true });
+// any gesture so normal play gets sound without extra clicks. The sound button
+// handles its own gesture so the first click can unlock sound instead of muting.
+function unlockAudioOnGesture(event: Event) {
+  if (event.target instanceof Element && event.target.closest('#sound')) return;
+  void ensureAudio();
+}
+document.addEventListener('pointerdown', unlockAudioOnGesture, { capture: true });
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.target === soundBtn && (event.key === 'Enter' || event.key === ' ')) return;
+    void ensureAudio();
+  },
+  { capture: true },
+);
+
+function playSoundChime() {
+  if (!audio || !state.soundOn) return;
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.frequency.setValueAtTime(420, t);
+  osc.frequency.exponentialRampToValueAtTime(600, t + 0.08);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.14);
+}
 
 function playGulp(who: Who) {
   if (!state.soundOn || !audio) return;
@@ -1703,24 +1761,25 @@ document.querySelectorAll<HTMLButtonElement>('.suggestion').forEach((btn) => {
 
 finishBtn.addEventListener('click', openBill);
 soundBtn.addEventListener('click', () => {
+  if (state.soundOn && !audioIsRunning()) {
+    void ensureAudio().then(() => {
+      if (!audio) {
+        state.soundOn = false;
+        syncSoundButton();
+        return;
+      }
+      syncSoundButton();
+      if (state.soundOn) playSoundChime();
+    });
+    return;
+  }
   state.soundOn = !state.soundOn;
-  soundBtn.setAttribute('aria-pressed', String(state.soundOn));
-  soundBtn.textContent = `sound: ${state.soundOn ? 'on' : 'off'}`;
+  syncSoundButton();
   if (state.soundOn) {
-    ensureAudio();
-    if (audio) {
-      const t = audio.currentTime;
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.frequency.setValueAtTime(420, t);
-      osc.frequency.exponentialRampToValueAtTime(600, t + 0.08);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t);
-      osc.stop(t + 0.14);
-    }
+    void ensureAudio().then(() => {
+      syncSoundButton();
+      if (state.soundOn) playSoundChime();
+    });
   }
 });
 
@@ -1920,16 +1979,35 @@ async function initReplay() {
     input.disabled = true;
     input.placeholder = 'Simulating imported session…';
     autoGrow();
-    replayRunning = true;
-    ensureAudio();
+    replayRunning = false;
+    replayStartBtn.disabled = false;
     updateReplayControls();
-    window.setTimeout(() => {
-      if (replayRunning) injectNextReplayEvent();
-    }, 650);
+    if (audioIsRunning()) {
+      replayStartBtn.hidden = true;
+      replayRunning = true;
+      updateReplayControls();
+      scheduleReplayNext(650);
+    } else {
+      replayStartBtn.hidden = false;
+    }
   } catch {
     // not a valid simulation link: stay on the normal page
   }
 }
+
+replayStartBtn.addEventListener('click', async () => {
+  if (!replayMode || !replayData || replayRunning || replayStarting) return;
+  replayStarting = true;
+  replayStartBtn.disabled = true;
+  await ensureAudio();
+  replayStarting = false;
+  replayStartBtn.disabled = false;
+  if (!replayMode || !replayData || replayRunning) return;
+  replayStartBtn.hidden = true;
+  replayRunning = true;
+  updateReplayControls();
+  scheduleReplayNext(300);
+});
 
 replaySpeedBtn.addEventListener('click', () => {
   replaySpeed = replaySpeed === 2 ? 1 : 2;
@@ -2239,6 +2317,7 @@ renderModelMenu();
 renderEffortMenu();
 updateControlLabels();
 renderScore();
+syncSoundButton();
 autoGrow();
 importAgentPrompt.textContent = buildAgentPrompt();
 importProviders.innerHTML = (

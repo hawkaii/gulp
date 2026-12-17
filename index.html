@@ -87,7 +87,7 @@
             </svg>
             <span class="reset-label">clear session</span>
           </button>
-          <button class="sound" id="sound" type="button" aria-pressed="true">sound: on</button>
+          <button class="sound" id="sound" type="button" aria-pressed="true" title="Tap to enable sound">sound: tap</button>
         </div>
         <button class="finish-btn" id="finish-btn" type="button" disabled>finish &amp; bill</button>
       </div>
@@ -134,6 +134,7 @@
           <span class="replay-text" id="replay-text">replaying imported session</span>
         </div>
         <div class="replay-controls">
+          <button class="replay-start-btn" id="replay-start" type="button" hidden>play with sound</button>
           <strong class="replay-progress" id="replay-progress">0 / 0</strong>
           <button
             class="replay-btn"
